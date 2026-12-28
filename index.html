@@ -212,7 +212,7 @@
       <button onclick="switchTab('settings')" id="api-status-pill" class="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-white/15 hover:bg-white/25 transition">
         <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
         <span id="api-status-text" class="hidden sm:inline">API সেটআপ</span>
-        <span class="sm:hidden">API</span>
+        <span id="api-status-text-mobile" class="sm:hidden">API</span>
       </button>
     </div>
   </header>
@@ -543,45 +543,78 @@
         </div>
       </div>
 
-      <!-- Gemini API Configuration -->
+      <!-- Gemini Multi-API Configuration -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-base font-bold text-slate-800">🔑 Gemini API কনফিগারেশন</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800">🔑 Gemini API কনফিগারেশন (একাধিক Key)</h2>
           <span id="settings-api-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">যাচাই করা হয়নি</span>
         </div>
         <div class="p-3 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-900 space-y-1">
-          <p><strong>কিভাবে API Key পাবেন:</strong> গুগল এআই স্টুডিও (<code>aistudio.google.com</code>)-তে আপনার Google অ্যাকাউন্ট দিয়ে লগইন করে <em>"Get API key"</em> বাটন থেকে একটি ফ্রি/পেইড Key তৈরি করে নিচে বসান।</p>
-          <p>আপনার API Key শুধুমাত্র আপনার এই ডিভাইসের ব্রাউজারেই (<code>localStorage</code>) নিরাপদে সংরক্ষিত থাকে।</p>
+          <p><strong>কিভাবে API Key পাবেন:</strong> গুগল এআই স্টুডিও (<code>aistudio.google.com</code>)-তে আপনার Google অ্যাকাউন্ট দিয়ে লগইন করে <em>"Get API key"</em> থেকে Key তৈরি করে নিচের ঘরগুলোতে বসান। একাধিক Gmail অ্যাকাউন্টের Key যুক্ত করলে কোটা শেষ হলে স্বয়ংক্রিয়ভাবে পরের Key দিয়ে কাজ চলবে।</p>
+          <p>আপনার সব API Key শুধুমাত্র এই ডিভাইসের ব্রাউজারেই (<code>localStorage</code>) সংরক্ষিত থাকে — ব্যাকআপ JSON ফাইলে Key এক্সপোর্ট হয় না।</p>
         </div>
-        <div class="space-y-3">
+
+        <!-- Rotation & Fallback Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <label class="flex items-start gap-2.5 cursor-pointer">
+            <input id="cfg-auto-fallback" type="checkbox" onchange="onApiCfgChange()" class="mt-0.5 w-4 h-4 accent-brand-700 shrink-0" checked />
+            <div>
+              <span class="block text-xs font-bold text-slate-800">স্বয়ংক্রিয় Key পরিবর্তন (Auto-Fallback)</span>
+              <span class="block text-[11px] text-slate-500">কোটা শেষ (429) বা ত্রুটি হলে পরের সক্রিয় Key দিয়ে চেষ্টা করবে</span>
+            </div>
+          </label>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Gemini API Key</label>
-            <div class="flex gap-2">
-              <input id="cfg-api-key" type="password" placeholder="AIzaSy..." class="flex-1 h-11 px-3 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              <button onclick="toggleApiKeyVisibility()" class="touch-btn px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm" title="দেখুন/লুকান">👁️</button>
-            </div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ব্যবহারের ধরন</label>
+            <select id="cfg-rotation-mode" onchange="onApiCfgChange()" class="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="fallback">ক্রমানুসারে (১ম → ২য় → ৩য়...)</option>
+              <option value="round_robin">ঘুরিয়ে ঘুরিয়ে (Round-Robin — কোটা বাঁচে)</option>
+            </select>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">মডেল নির্বাচন করুন</label>
-              <select id="cfg-model-select" onchange="onModelSelectChange(this.value)" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
-                <option value="gemini-3.8-flash">gemini-3.8-flash (সর্বশেষ ও দ্রুত)</option>
-                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">কাস্টম মডেলের নাম (প্রয়োজনে)</label>
-              <input id="cfg-model-custom" type="text" placeholder="gemini-3.8-flash" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="saveApiSettings()" class="touch-btn px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-sm font-bold">💾 সেটিংস সেভ</button>
-            <button onclick="loadLiveModels()" class="touch-btn px-4 rounded-xl border border-brand-400 bg-brand-50 hover:bg-brand-100 text-brand-800 text-sm font-semibold">🔄 লাইভ মডেল তালিকা লোড করুন</button>
-            <button onclick="testApiConnection()" class="touch-btn px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold">🧪 কানেকশন টেস্ট করুন</button>
-          </div>
-          <div id="api-test-result" class="hidden p-3 rounded-xl text-xs sm:text-sm"></div>
         </div>
+
+        <!-- Dynamic Multi-API Keys List -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">API Key তালিকা (<span id="api-key-slot-count">৫</span>টি স্লট)</span>
+            <button onclick="addApiKeySlot(1)" class="px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm transition">+ আরও API Key যোগ করুন</button>
+          </div>
+          <div id="api-keys-container" class="space-y-2.5"></div>
+          <button onclick="addApiKeySlot(1)" class="w-full touch-btn rounded-xl border-2 border-dashed border-brand-400 bg-brand-50/70 hover:bg-brand-100 text-brand-800 text-xs sm:text-sm font-bold transition">+ নতুন খালি API স্লট যোগ করুন</button>
+        </div>
+
+        <!-- Bulk Paste Helper -->
+        <details class="border border-slate-200 rounded-xl bg-slate-50/70 p-3">
+          <summary class="cursor-pointer text-xs sm:text-sm font-bold text-slate-700 select-none">📋 একসাথে অনেক API Key পেস্ট করুন (Bulk Add)</summary>
+          <div class="mt-2.5 space-y-2">
+            <textarea id="bulk-api-keys-input" rows="3" placeholder="প্রতি লাইনে একটি করে API Key পেস্ট করুন:&#10;AIzaSy...&#10;AIzaSy..." class="w-full p-2.5 rounded-lg border border-slate-300 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            <div class="flex justify-end">
+              <button onclick="bulkImportApiKeys()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">একসাথে যুক্ত করুন</button>
+            </div>
+          </div>
+        </details>
+
+        <!-- Model Selection -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">মডেল নির্বাচন করুন</label>
+            <select id="cfg-model-select" onchange="onModelSelectChange(this.value)" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="gemini-3.8-flash">gemini-3.8-flash (সর্বশেষ ও দ্রুত)</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">কাস্টম মডেলের নাম (প্রয়োজনে)</label>
+            <input id="cfg-model-custom" type="text" placeholder="gemini-3.8-flash" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button onclick="saveApiSettings()" class="touch-btn px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-sm font-bold">💾 সেটিংস সেভ</button>
+          <button onclick="loadLiveModels()" class="touch-btn px-4 rounded-xl border border-brand-400 bg-brand-50 hover:bg-brand-100 text-brand-800 text-sm font-semibold">🔄 লাইভ মডেল তালিকা লোড করুন</button>
+          <button id="btn-test-all-keys" onclick="testAllApiKeys()" class="touch-btn px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold">🧪 সব Key টেস্ট করুন</button>
+        </div>
+        <div id="api-test-result" class="hidden p-3 rounded-xl text-xs sm:text-sm"></div>
       </div>
 
       <!-- Demo & Backup Card -->
@@ -636,6 +669,8 @@
     const defaultApiKey = "";
     const STORAGE_KEY = 'khata_mullayon_pro_v1';
     const API_KEY_LS = 'kp_api_key';
+    const API_KEYS_LS = 'kp_api_keys_v2';
+    const API_CFG_LS = 'kp_api_cfg_v2';
     const MODEL_LS = 'kp_model';
 
     const DEFAULT_INST_PRESETS = [
@@ -649,6 +684,13 @@
       activeExamId: null,
       activeEvalId: null,
       bannerDismissed: false
+    };
+
+    let apiKeysList = [];
+    let apiCfg = {
+      autoFallback: true,
+      rotationMode: 'fallback',
+      lastIndex: 0
     };
 
     let questionImages = [];
@@ -908,12 +950,13 @@
       loadState();
       populateInstPresets();
       document.getElementById('stu-date').value = todayBn();
-      const savedKey = localStorage.getItem(API_KEY_LS) || '';
+      loadApiKeys();
       const savedModel = localStorage.getItem(MODEL_LS) || 'gemini-3.8-flash';
-      document.getElementById('cfg-api-key').value = savedKey;
       document.getElementById('cfg-model-custom').value = savedModel;
       const sel = document.getElementById('cfg-model-select');
       if ([...sel.options].some(o => o.value === savedModel)) sel.value = savedModel;
+      syncApiCfgUI();
+      renderApiKeysList();
       updateApiStatusUI();
       if (!appState.bannerDismissed) {
         document.getElementById('demo-banner').classList.remove('hidden');
@@ -951,7 +994,10 @@
         }
       });
       if (tab === 'slip') renderSlipTab();
-      if (tab === 'settings') renderHistoryTable();
+      if (tab === 'settings') {
+        renderHistoryTable();
+        renderApiKeysList();
+      }
       if (tab === 'grade') renderGradeTabHeader();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1508,27 +1554,354 @@
       renderThumbnails('script');
     }
 
-    // ==================== GEMINI API HELPERS ====================
-    function getApiKey() {
-      return (localStorage.getItem(API_KEY_LS) || defaultApiKey || '').trim();
+    // ==================== MULTI-GEMINI API MANAGEMENT ====================
+    function createEmptyKeyEntry(num) {
+      return {
+        id: uid('key'),
+        label: `Key ${toBn(num)}`,
+        key: '',
+        enabled: true,
+        status: 'empty',
+        statusMsg: '',
+        show: false
+      };
     }
+
+    function loadApiKeys() {
+      try {
+        const rawCfg = localStorage.getItem(API_CFG_LS);
+        if (rawCfg) {
+          const parsedCfg = JSON.parse(rawCfg);
+          apiCfg = {
+            autoFallback: parsedCfg.autoFallback !== false,
+            rotationMode: parsedCfg.rotationMode === 'round_robin' ? 'round_robin' : 'fallback',
+            lastIndex: Number(parsedCfg.lastIndex) || 0
+          };
+        }
+      } catch (e) {}
+
+      try {
+        const raw = localStorage.getItem(API_KEYS_LS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            apiKeysList = parsed.map((k, i) => {
+              const cleaned = String(k.key || '').trim();
+              return {
+                id: k.id || uid('key'),
+                label: k.label || `Key ${toBn(i + 1)}`,
+                key: cleaned,
+                enabled: k.enabled !== false,
+                status: cleaned ? (k.status && k.status !== 'empty' ? k.status : 'saved') : 'empty',
+                statusMsg: k.statusMsg || '',
+                show: false
+              };
+            });
+            return;
+          }
+        }
+      } catch (e) {}
+
+      // Auto-migrate legacy single API key into Slot 1
+      const legacyKey = (localStorage.getItem(API_KEY_LS) || defaultApiKey || '').trim();
+      apiKeysList = [];
+      for (let i = 1; i <= 5; i++) {
+        const entry = createEmptyKeyEntry(i);
+        if (i === 1 && legacyKey) {
+          entry.label = 'মূল Key';
+          entry.key = legacyKey;
+          entry.status = 'saved';
+        }
+        apiKeysList.push(entry);
+      }
+      persistApiKeys();
+    }
+
+    function persistApiKeys() {
+      const clean = apiKeysList.map((k, i) => {
+        const cleanedKey = String(k.key || '').trim();
+        return {
+          id: k.id,
+          label: k.label || `Key ${toBn(i + 1)}`,
+          key: cleanedKey,
+          enabled: k.enabled !== false,
+          status: cleanedKey ? (k.status === 'empty' ? 'saved' : k.status) : 'empty',
+          statusMsg: cleanedKey ? (k.statusMsg || '') : ''
+        };
+      });
+      try {
+        localStorage.setItem(API_KEYS_LS, JSON.stringify(clean));
+        localStorage.setItem(API_CFG_LS, JSON.stringify(apiCfg));
+        const firstActive = clean.find(k => k.enabled && k.key);
+        localStorage.setItem(API_KEY_LS, firstActive ? firstActive.key : '');
+      } catch (e) {}
+    }
+
+    function syncApiCfgUI() {
+      const fb = document.getElementById('cfg-auto-fallback');
+      const rm = document.getElementById('cfg-rotation-mode');
+      if (fb) fb.checked = apiCfg.autoFallback !== false;
+      if (rm) rm.value = apiCfg.rotationMode === 'round_robin' ? 'round_robin' : 'fallback';
+    }
+
+    function onApiCfgChange() {
+      apiCfg.autoFallback = document.getElementById('cfg-auto-fallback').checked;
+      apiCfg.rotationMode = document.getElementById('cfg-rotation-mode').value;
+      persistApiKeys();
+    }
+
+    function getActiveKeyEntries() {
+      return apiKeysList.filter(k => k.enabled && String(k.key || '').trim().length > 0);
+    }
+
+    function getOrderedKeyCandidates() {
+      const active = getActiveKeyEntries();
+      if (!active.length) return [];
+      const unique = [];
+      const seen = new Set();
+      active.forEach(item => {
+        const val = item.key.trim();
+        if (!seen.has(val)) {
+          seen.add(val);
+          unique.push(item);
+        }
+      });
+      if (apiCfg.rotationMode === 'round_robin' && unique.length > 1) {
+        const start = apiCfg.lastIndex % unique.length;
+        return [...unique.slice(start), ...unique.slice(0, start)];
+      }
+      return unique;
+    }
+
+    function getApiKey() {
+      const active = getActiveKeyEntries();
+      return active.length ? active[0].key.trim() : '';
+    }
+
     function getActiveModel() {
       return (localStorage.getItem(MODEL_LS) || document.getElementById('cfg-model-custom')?.value || 'gemini-3.8-flash').trim();
     }
 
+    function getStatusBadgeMeta(entry) {
+      if (!String(entry.key || '').trim()) {
+        return { text: 'খালি', cls: 'bg-slate-100 text-slate-500 border-slate-200' };
+      }
+      if (!entry.enabled) {
+        return { text: 'নিষ্ক্রিয়', cls: 'bg-slate-200 text-slate-600 border-slate-300' };
+      }
+      if (entry.status === 'ok') {
+        return { text: 'সফল ✓', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' };
+      }
+      if (entry.status === 'quota') {
+        return { text: 'কোটা শেষ (429)', cls: 'bg-amber-100 text-amber-900 border-amber-300' };
+      }
+      if (entry.status === 'error') {
+        return { text: entry.statusMsg || 'ত্রুটি ✗', cls: 'bg-red-100 text-red-800 border-red-300' };
+      }
+      return { text: 'সংরক্ষিত', cls: 'bg-brand-50 text-brand-800 border-brand-200' };
+    }
+
+    function updateSingleKeyBadgeDom(entry) {
+      const el = document.getElementById('key-badge-' + entry.id);
+      if (!el) return;
+      const meta = getStatusBadgeMeta(entry);
+      el.className = `px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${meta.cls}`;
+      el.textContent = meta.text;
+    }
+
+    function renderApiKeysList() {
+      const container = document.getElementById('api-keys-container');
+      const countLbl = document.getElementById('api-key-slot-count');
+      if (!container) return;
+      if (countLbl) countLbl.textContent = toBn(apiKeysList.length);
+
+      container.innerHTML = apiKeysList.map((entry, idx) => {
+        const meta = getStatusBadgeMeta(entry);
+        const isFirst = idx === 0;
+        const isLast = idx === apiKeysList.length - 1;
+        return `
+          <div class="border ${entry.enabled && entry.key ? 'border-brand-300 bg-white' : 'border-slate-200 bg-slate-50/60'} rounded-xl p-2.5 sm:p-3 space-y-2 transition">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="w-6 h-6 rounded-full ${isFirst ? 'bg-brand-700 text-white' : 'bg-slate-200 text-slate-700'} text-[11px] font-bold flex items-center justify-center shrink-0">${toBn(idx + 1)}</span>
+              <input type="text" value="${escapeAttr(entry.label)}" oninput="onApiKeyLabelChange(${idx}, this.value)" placeholder="নাম/জিমেইল (যেমন: মূল Key)" class="flex-1 min-w-[120px] h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <label class="flex items-center gap-1 text-[11px] font-semibold text-slate-600 cursor-pointer shrink-0">
+                <input type="checkbox" ${entry.enabled ? 'checked' : ''} onchange="onApiKeyEnabledChange(${idx}, this.checked)" class="w-4 h-4 accent-brand-700" />
+                <span>সক্রিয়</span>
+              </label>
+              <span id="key-badge-${entry.id}" class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${meta.cls}">${escapeHtml(meta.text)}</span>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="key-input-${entry.id}" type="${entry.show ? 'text' : 'password'}" value="${escapeAttr(entry.key)}" oninput="onApiKeyValueChange(${idx}, this.value)" placeholder="AIzaSy... (এখানে API Key পেস্ট করুন)" class="flex-1 min-w-0 h-10 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <button onclick="toggleKeyRowVisibility(${idx})" class="h-10 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs shrink-0" title="দেখুন/লুকান">${entry.show ? '🙈' : '👁️'}</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+              <div class="flex items-center gap-1">
+                ${!isFirst ? `<button onclick="promoteApiKey(${idx})" class="px-2 py-1 rounded-md bg-brand-50 hover:bg-brand-100 text-brand-800 text-[11px] font-semibold border border-brand-200">★ প্রধান করুন</button>` : `<span class="px-2 py-1 rounded-md bg-brand-700 text-white text-[10px] font-bold">★ প্রধান</span>`}
+                <button onclick="moveApiKey(${idx}, -1)" class="px-2 py-1 rounded-md border border-slate-300 bg-white text-[11px] text-slate-600 ${isFirst ? 'opacity-30' : ''}" ${isFirst ? 'disabled' : ''} title="উপরে নিন">▲</button>
+                <button onclick="moveApiKey(${idx}, 1)" class="px-2 py-1 rounded-md border border-slate-300 bg-white text-[11px] text-slate-600 ${isLast ? 'opacity-30' : ''}" ${isLast ? 'disabled' : ''} title="নিচে নিন">▼</button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="testSingleApiKey(${idx})" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">🧪 টেস্ট</button>
+                <button onclick="removeApiKeySlot(${idx})" class="px-2 py-1 rounded-md border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-semibold" title="মুছুন">🗑️</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function onApiKeyLabelChange(idx, val) {
+      if (!apiKeysList[idx]) return;
+      apiKeysList[idx].label = val;
+      persistApiKeys();
+    }
+
+    function onApiKeyValueChange(idx, val) {
+      const entry = apiKeysList[idx];
+      if (!entry) return;
+      entry.key = String(val || '').trim();
+      entry.status = entry.key ? 'saved' : 'empty';
+      entry.statusMsg = '';
+      persistApiKeys();
+      updateSingleKeyBadgeDom(entry);
+      updateApiStatusUI();
+    }
+
+    function onApiKeyEnabledChange(idx, checked) {
+      const entry = apiKeysList[idx];
+      if (!entry) return;
+      entry.enabled = checked;
+      persistApiKeys();
+      renderApiKeysList();
+      updateApiStatusUI();
+    }
+
+    function toggleKeyRowVisibility(idx) {
+      if (!apiKeysList[idx]) return;
+      apiKeysList[idx].show = !apiKeysList[idx].show;
+      renderApiKeysList();
+    }
+
+    function addApiKeySlot(count = 1) {
+      let lastAdded = null;
+      for (let i = 0; i < count; i++) {
+        const entry = createEmptyKeyEntry(apiKeysList.length + 1);
+        apiKeysList.push(entry);
+        lastAdded = entry;
+      }
+      persistApiKeys();
+      renderApiKeysList();
+      updateApiStatusUI();
+      if (count === 1 && lastAdded) {
+        showToast(`নতুন API স্লট (${lastAdded.label}) যোগ হয়েছে`);
+        setTimeout(() => {
+          const inp = document.getElementById('key-input-' + lastAdded.id);
+          if (inp) {
+            inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            inp.focus();
+          }
+        }, 80);
+      }
+    }
+
+    function removeApiKeySlot(idx) {
+      if (apiKeysList.length <= 1) {
+        apiKeysList[0].key = '';
+        apiKeysList[0].status = 'empty';
+        apiKeysList[0].statusMsg = '';
+        persistApiKeys();
+        renderApiKeysList();
+        updateApiStatusUI();
+        showToast('API Key খালি করা হয়েছে');
+        return;
+      }
+      apiKeysList.splice(idx, 1);
+      persistApiKeys();
+      renderApiKeysList();
+      updateApiStatusUI();
+      showToast('API স্লট মুছে ফেলা হয়েছে');
+    }
+
+    function moveApiKey(idx, dir) {
+      const newIdx = idx + dir;
+      if (newIdx < 0 || newIdx >= apiKeysList.length) return;
+      [apiKeysList[idx], apiKeysList[newIdx]] = [apiKeysList[newIdx], apiKeysList[idx]];
+      persistApiKeys();
+      renderApiKeysList();
+    }
+
+    function promoteApiKey(idx) {
+      if (idx <= 0 || idx >= apiKeysList.length) return;
+      const [item] = apiKeysList.splice(idx, 1);
+      apiKeysList.unshift(item);
+      persistApiKeys();
+      renderApiKeysList();
+      showToast(`"${item.label}" এখন প্রধান API Key`);
+    }
+
+    function bulkImportApiKeys() {
+      const ta = document.getElementById('bulk-api-keys-input');
+      const raw = (ta.value || '').trim();
+      if (!raw) {
+        showToast('আগে নিচে API Key পেস্ট করুন', true);
+        return;
+      }
+      const tokens = raw.split(/[\r\n,;]+/).map(s => s.trim()).filter(s => s.length >= 10);
+      if (!tokens.length) {
+        showToast('সঠিক কোনো API Key পাওয়া যায়নি', true);
+        return;
+      }
+      const existing = new Set(apiKeysList.map(k => k.key.trim()).filter(Boolean));
+      let added = 0;
+      tokens.forEach(tok => {
+        if (existing.has(tok)) return;
+        const emptySlot = apiKeysList.find(k => !k.key.trim());
+        if (emptySlot) {
+          emptySlot.key = tok;
+          emptySlot.enabled = true;
+          emptySlot.status = 'saved';
+          emptySlot.statusMsg = '';
+        } else {
+          const entry = createEmptyKeyEntry(apiKeysList.length + 1);
+          entry.key = tok;
+          entry.status = 'saved';
+          apiKeysList.push(entry);
+        }
+        existing.add(tok);
+        added++;
+      });
+      ta.value = '';
+      persistApiKeys();
+      renderApiKeysList();
+      updateApiStatusUI();
+      showToast(added > 0 ? `✅ ${toBn(added)}টি নতুন API Key যুক্ত হয়েছে!` : 'সবগুলো Key আগেই যুক্ত করা ছিল');
+    }
+
     function updateApiStatusUI() {
-      const key = getApiKey();
+      const active = getActiveKeyEntries();
+      const totalEntered = apiKeysList.filter(k => String(k.key || '').trim().length > 0).length;
+      const okCount = active.filter(k => k.status === 'ok').length;
+      const quotaCount = active.filter(k => k.status === 'quota').length;
       const dot = document.getElementById('api-status-dot');
       const txt = document.getElementById('api-status-text');
+      const mobTxt = document.getElementById('api-status-text-mobile');
       const badge = document.getElementById('settings-api-badge');
-      if (key) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        txt.textContent = 'API প্রস্তুত';
-        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
-        badge.textContent = 'সংরক্ষিত';
+
+      if (active.length > 0) {
+        const allQuota = quotaCount === active.length;
+        dot.className = allQuota ? 'w-2 h-2 rounded-full bg-red-400' : 'w-2 h-2 rounded-full bg-emerald-400';
+        txt.textContent = allQuota ? `API কোটা শেষ (${toBn(active.length)})` : `API: ${toBn(active.length)}টি প্রস্তুত`;
+        if (mobTxt) mobTxt.textContent = `${toBn(active.length)} API`;
+        badge.className = allQuota
+          ? 'text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800'
+          : 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+        badge.textContent = okCount > 0
+          ? `${toBn(active.length)}টি সক্রিয় (${toBn(okCount)}টি যাচাইকৃত)`
+          : `${toBn(active.length)}টি সক্রিয় / ${toBn(totalEntered)}টি মোট`;
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
         txt.textContent = 'API সেটআপ';
+        if (mobTxt) mobTxt.textContent = 'API';
         badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800';
         badge.textContent = 'Key সেট করা হয়নি';
       }
@@ -1549,18 +1922,34 @@
 
     function formatApiError(status, message) {
       if (status === 400 || status === 401 || status === 403) {
-        return `API Key সঠিক নয় বা অনুমতি নেই (${status})। সেটিংস ট্যাবে গিয়ে সঠিক Gemini API Key যাচাই করুন।`;
+        return `API Key সঠিক নয় বা অনুমতি নেই (${status})। সেটিংস ট্যাবে গিয়ে Gemini API Key যাচাই করুন।`;
       }
       if (status === 429) {
-        return `কোটা সীমা শেষ বা খুব দ্রুত রিকোয়েস্ট পাঠানো হয়েছে (429)। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।`;
+        return `কোটা সীমা শেষ বা খুব দ্রুত রিকোয়েস্ট পাঠানো হয়েছে (429)।`;
       }
       return `API ত্রুটি (${status || 'নেটওয়ার্ক'}): ${message || 'ইন্টারনেট সংযোগ যাচাই করুন'}`;
     }
 
-    async function callGeminiVision(prompt, images, expectJson = true) {
-      const apiKey = getApiKey();
+    function isKeySwitchableError(status, message) {
+      if ([429, 401, 403, 500, 503, 504].includes(status)) return true;
+      if (!status) return true;
+      const msg = String(message || '').toLowerCase();
+      if (status === 400 && (
+        msg.includes('api key') ||
+        msg.includes('api_key') ||
+        msg.includes('invalid key') ||
+        msg.includes('expired') ||
+        msg.includes('quota') ||
+        msg.includes('billing') ||
+        msg.includes('permission') ||
+        msg.includes('blocked') ||
+        msg.includes('suspended')
+      )) return true;
+      return false;
+    }
+
+    async function callGeminiVision(prompt, images, expectJson = true, options = {}) {
       const model = getActiveModel();
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const parts = [{ text: prompt }];
       images.forEach(img => {
         parts.push({ inlineData: { mimeType: 'image/jpeg', data: img.base64 } });
@@ -1571,17 +1960,92 @@
           ? { responseMimeType: 'application/json', temperature: 0, topP: 0.1 }
           : { temperature: 0, topP: 0.1 }
       };
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        throw new Error(formatApiError(resp.status, data?.error?.message));
+
+      let candidates = [];
+      if (options.specificKeyEntry) {
+        candidates = [options.specificKeyEntry];
+      } else {
+        candidates = getOrderedKeyCandidates();
+        if (!candidates.length) {
+          throw new Error('কোনো সক্রিয় Gemini API Key পাওয়া যায়নি। "৪. ইতিহাস ও সেটিংস" ট্যাবে গিয়ে অন্তত একটি API Key যোগ করুন।');
+        }
+        if (!apiCfg.autoFallback) candidates = [candidates[0]];
       }
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      return expectJson ? extractJson(text) : text;
+
+      const errorSummaries = [];
+      for (let i = 0; i < candidates.length; i++) {
+        const entry = candidates[i];
+        const keyVal = String(entry.key || '').trim();
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keyVal)}`;
+        let resp;
+        let data = {};
+        try {
+          resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          data = await resp.json().catch(() => ({}));
+        } catch (netErr) {
+          entry.status = 'error';
+          entry.statusMsg = 'নেটওয়ার্ক ত্রুটি';
+          persistApiKeys();
+          updateSingleKeyBadgeDom(entry);
+          updateApiStatusUI();
+          errorSummaries.push(`${entry.label}: নেটওয়ার্ক সমস্যা`);
+          if (i < candidates.length - 1) {
+            const next = candidates[i + 1];
+            const retryMsg = `${entry.label}-এ সমস্যা, ${next.label} দিয়ে চেষ্টা করা হচ্ছে...`;
+            showToast(retryMsg);
+            if (options.onRetry) options.onRetry(retryMsg);
+            continue;
+          }
+          throw new Error(formatApiError(0, netErr.message));
+        }
+
+        if (resp.ok) {
+          entry.status = 'ok';
+          entry.statusMsg = 'সক্রিয়';
+          if (!options.specificKeyEntry && apiCfg.rotationMode === 'round_robin') {
+            const activeUnique = getOrderedKeyCandidates();
+            const pos = apiKeysList.filter(k => k.enabled && k.key.trim()).findIndex(k => k.id === entry.id);
+            if (pos !== -1 && activeUnique.length > 0) {
+              apiCfg.lastIndex = (pos + 1) % Math.max(1, getActiveKeyEntries().length);
+            }
+          }
+          persistApiKeys();
+          updateSingleKeyBadgeDom(entry);
+          updateApiStatusUI();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          return expectJson ? extractJson(text) : text;
+        }
+
+        const errMsg = data?.error?.message || '';
+        if (resp.status === 429) {
+          entry.status = 'quota';
+          entry.statusMsg = 'কোটা শেষ (429)';
+        } else if (isKeySwitchableError(resp.status, errMsg)) {
+          entry.status = 'error';
+          entry.statusMsg = resp.status === 401 || resp.status === 403 ? 'Key অবৈধ' : `ত্রুটি (${resp.status})`;
+        }
+        persistApiKeys();
+        updateSingleKeyBadgeDom(entry);
+        updateApiStatusUI();
+        errorSummaries.push(`${entry.label}: ${resp.status === 429 ? 'কোটা শেষ (429)' : (resp.status + (errMsg ? ' - ' + errMsg.slice(0, 45) : ''))}`);
+
+        if (isKeySwitchableError(resp.status, errMsg) && i < candidates.length - 1) {
+          const next = candidates[i + 1];
+          const retryMsg = `${entry.label} (${resp.status === 429 ? 'কোটা শেষ' : 'ত্রুটি'}), ${next.label} দিয়ে চেষ্টা হচ্ছে...`;
+          showToast(retryMsg);
+          if (options.onRetry) options.onRetry(retryMsg);
+          continue;
+        }
+
+        if (candidates.length === 1) {
+          throw new Error(formatApiError(resp.status, errMsg));
+        }
+        throw new Error(`সবগুলো সক্রিয় API Key (${toBn(candidates.length)}টি) ব্যর্থ হয়েছে: ${errorSummaries.join(' | ')}`);
+      }
     }
 
     // ==================== AI: SOLVE QUESTION PAPER (STRICT ACCURACY) ====================
@@ -1651,7 +2115,11 @@
 }`;
 
       try {
-        const result = await callGeminiVision(prompt, questionImages, true);
+        const result = await callGeminiVision(prompt, questionImages, true, {
+          onRetry: (msg) => {
+            btn.innerHTML = `<span class="spinner"></span><span>${escapeHtml(msg)}</span>`;
+          }
+        });
         const ex = getActiveExam();
         if (result.detectedTitle) ex.title = result.detectedTitle;
         if (result.detectedSubject) ex.subject = result.detectedSubject;
@@ -1781,7 +2249,11 @@
 বিধি: mistakes সর্বোচ্চ ৭টি, spellingErrors সর্বোচ্চ ১০টি, tips ২-৩টি। status হবে শুধু "সঠিক"|"ভুল"|"ফাঁকা"|"অস্পষ্ট"।`;
 
       try {
-        const result = await callGeminiVision(prompt, scriptImages, true);
+        const result = await callGeminiVision(prompt, scriptImages, true, {
+          onRetry: (msg) => {
+            stepTxt.textContent = msg;
+          }
+        });
         const evalObj = {
           id: uid('eval'),
           studentName: stuNameInput || result.studentName || 'অজানা শিক্ষার্থী',
@@ -2276,56 +2748,110 @@
       showToast('CSV ফাইল ডাউনলোড হয়েছে (Excel-এ বাংলা ঠিক দেখাবে)');
     }
 
-    // ==================== API SETTINGS ====================
-    function toggleApiKeyVisibility() {
-      const inp = document.getElementById('cfg-api-key');
-      inp.type = inp.type === 'password' ? 'text' : 'password';
-    }
+    // ==================== API SETTINGS ACTIONS ====================
     function onModelSelectChange(val) {
       document.getElementById('cfg-model-custom').value = val;
     }
+
     function saveApiSettings() {
-      const key = document.getElementById('cfg-api-key').value.trim();
+      onApiCfgChange();
+      persistApiKeys();
       const model = document.getElementById('cfg-model-custom').value.trim() || 'gemini-3.8-flash';
-      localStorage.setItem(API_KEY_LS, key);
       localStorage.setItem(MODEL_LS, model);
       updateApiStatusUI();
-      showToast('✅ API সেটিংস সেভ হয়েছে');
+      renderApiKeysList();
+      showToast(`✅ সেটিংস সেভ হয়েছে (${toBn(getActiveKeyEntries().length)}টি সক্রিয় Key)`);
     }
 
     async function loadLiveModels() {
-      const key = (document.getElementById('cfg-api-key').value.trim() || defaultApiKey);
+      const candidates = getOrderedKeyCandidates();
       const resBox = document.getElementById('api-test-result');
+      if (!candidates.length) {
+        resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-red-50 text-red-800 border border-red-200';
+        resBox.textContent = 'আগে অন্তত একটি সক্রিয় API Key যোগ করুন।';
+        return;
+      }
       resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-brand-50 text-brand-900 border border-brand-200';
       resBox.textContent = 'মডেল তালিকা লোড হচ্ছে...';
+      let lastErr = '';
+      for (const entry of candidates) {
+        try {
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(entry.key.trim())}`);
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) throw new Error(formatApiError(resp.status, data?.error?.message));
+          const models = (data.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''));
+          const sel = document.getElementById('cfg-model-select');
+          sel.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
+          const curModel = getActiveModel();
+          if (models.includes(curModel)) sel.value = curModel;
+          resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-emerald-50 text-emerald-900 border border-emerald-200';
+          resBox.textContent = `✅ ${toBn(models.length)}টি সক্রিয় মডেল পাওয়া গেছে! (${entry.label})`;
+          return;
+        } catch (e) {
+          lastErr = `${entry.label}: ${e.message}`;
+        }
+      }
+      resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-red-50 text-red-800 border border-red-200';
+      resBox.textContent = lastErr;
+    }
+
+    async function testSingleApiKey(idx) {
+      const entry = apiKeysList[idx];
+      const resBox = document.getElementById('api-test-result');
+      if (!entry || !entry.key.trim()) {
+        showToast('এই ঘরে এখনো কোনো API Key বসানো হয়নি', true);
+        return;
+      }
+      saveApiSettings();
+      resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-brand-50 text-brand-900 border border-brand-200';
+      resBox.textContent = `${entry.label} যাচাই করা হচ্ছে...`;
       try {
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(formatApiError(resp.status, data?.error?.message));
-        const models = (data.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''));
-        const sel = document.getElementById('cfg-model-select');
-        sel.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
+        const out = await callGeminiVision('শুধু "সংযোগ সফল" লিখে উত্তর দাও।', [], false, { specificKeyEntry: entry });
         resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-emerald-50 text-emerald-900 border border-emerald-200';
-        resBox.textContent = `✅ ${toBn(models.length)}টি সক্রিয় মডেল পাওয়া গেছে!`;
+        resBox.textContent = `✅ ${entry.label} সফল! (${getActiveModel()}): ${out.slice(0, 60)}`;
       } catch (e) {
         resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-red-50 text-red-800 border border-red-200';
-        resBox.textContent = e.message;
+        resBox.textContent = `❌ ${entry.label}: ${e.message}`;
       }
     }
 
-    async function testApiConnection() {
+    async function testAllApiKeys() {
       saveApiSettings();
+      const nonEmpty = apiKeysList.filter(k => String(k.key || '').trim().length > 0);
       const resBox = document.getElementById('api-test-result');
-      resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-brand-50 text-brand-900 border border-brand-200';
-      resBox.textContent = 'কানেকশন যাচাই হচ্ছে...';
-      try {
-        const out = await callGeminiVision('শুধু "সংযোগ সফল" লিখে উত্তর দাও।', [], false);
-        resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-emerald-50 text-emerald-900 border border-emerald-200';
-        resBox.textContent = `✅ কানেকশন সফল! (${getActiveModel()}): ${out.slice(0, 60)}`;
-      } catch (e) {
-        resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-red-50 text-red-800 border border-red-200';
-        resBox.textContent = e.message;
+      if (!nonEmpty.length) {
+        resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-amber-50 text-amber-900 border border-amber-200';
+        resBox.textContent = 'টেস্ট করার মতো কোনো API Key পাওয়া যায়নি।';
+        return;
       }
+      const btn = document.getElementById('btn-test-all-keys');
+      btn.disabled = true;
+      resBox.className = 'p-3 rounded-xl text-xs sm:text-sm bg-brand-50 text-brand-900 border border-brand-200';
+      let ok = 0, quota = 0, fail = 0;
+      const lines = [];
+      for (let i = 0; i < nonEmpty.length; i++) {
+        const entry = nonEmpty[i];
+        resBox.textContent = `টেস্ট চলছে (${toBn(i + 1)}/${toBn(nonEmpty.length)}): ${entry.label}...`;
+        try {
+          await callGeminiVision('শুধু "OK" লিখে উত্তর দাও।', [], false, { specificKeyEntry: entry });
+          ok++;
+          lines.push(`✓ ${entry.label}`);
+        } catch (e) {
+          if (entry.status === 'quota') {
+            quota++;
+            lines.push(`⚠ ${entry.label} (429 কোটা শেষ)`);
+          } else {
+            fail++;
+            lines.push(`✗ ${entry.label} (${entry.statusMsg || 'ত্রুটি'})`);
+          }
+        }
+      }
+      btn.disabled = false;
+      resBox.className = ok > 0
+        ? 'p-3 rounded-xl text-xs sm:text-sm bg-emerald-50 text-emerald-900 border border-emerald-200'
+        : 'p-3 rounded-xl text-xs sm:text-sm bg-red-50 text-red-800 border border-red-200';
+      resBox.textContent = `ফলাফল (${toBn(nonEmpty.length)}টি Key): ${toBn(ok)}টি সফল, ${toBn(quota)}টি কোটা শেষ, ${toBn(fail)}টি ত্রুটি — ${lines.join(' | ')}`;
+      updateApiStatusUI();
     }
 
     // ==================== DEMO & BACKUP ====================
