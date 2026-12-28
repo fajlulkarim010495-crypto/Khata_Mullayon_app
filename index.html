@@ -275,8 +275,8 @@
             <input id="exam-date" type="text" oninput="syncExamMeta()" placeholder="২৮-১২-২৬" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">মোট পূর্ণমান (অটো-যোগফল সহ)</label>
-            <input id="exam-total-marks" type="number" min="0" oninput="syncExamMeta()" placeholder="50" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-bold text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">মোট পূর্ণমান (ফিক্সড — যেমন ৫০ / ১০০ / ৪০)</label>
+            <input id="exam-total-marks" type="number" min="0" oninput="syncExamMeta()" placeholder="50" class="w-full h-11 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/40 text-sm font-bold text-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
         </div>
       </div>
@@ -313,17 +313,41 @@
         <ul id="typos-list" class="list-disc list-inside text-xs sm:text-sm text-amber-900 space-y-1"></ul>
       </div>
 
+      <!-- Editable Mark Distribution Chart -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">📊 মান বণ্টন চার্ট (এডিটযোগ্য)</h2>
+            <p class="text-xs text-slate-500">প্রতিটি বিভাগে <strong>মোট প্রশ্ন</strong>, <strong>উত্তর দিতে হবে কয়টি</strong> এবং <strong>প্রতি প্রশ্নের মান</strong> নিজেই সেট করুন</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="dist-status-badge" class="px-3 py-1 rounded-full bg-brand-50 text-brand-800 text-xs font-bold border border-brand-200">হিসাবকৃত মোট: <span id="computed-total-marks">0</span> / <span id="target-total-marks-lbl">50</span></span>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm border-collapse min-w-[520px]">
+            <thead>
+              <tr class="bg-brand-50 text-brand-900">
+                <th class="p-2 border border-slate-200 text-left">বিভাগের নাম</th>
+                <th class="p-2 border border-slate-200 text-center w-20">মোট প্রশ্ন</th>
+                <th class="p-2 border border-slate-200 text-center w-24">উত্তর দিতে হবে</th>
+                <th class="p-2 border border-slate-200 text-center w-20">প্রতি মান</th>
+                <th class="p-2 border border-slate-200 text-center w-24">বিভাগীয় মোট</th>
+              </tr>
+            </thead>
+            <tbody id="distribution-chart-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Editable Answer Key & Mark Distribution Editor -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-800">📝 এডিটযোগ্য উত্তরপত্র ও নম্বর বণ্টন</h2>
-            <p class="text-xs text-slate-500">AI থেকে পাওয়ার পর যেকোনো প্রশ্নের পূর্ণমান, ক/খ/গ/ঘ ভাগ বা উত্তর সরাসরি বদলাতে পারবেন</p>
+            <h2 class="text-base font-bold text-slate-800">📝 এডিটযোগ্য উত্তরপত্র ও প্রশ্নসমূহ</h2>
+            <p class="text-xs text-slate-500">যেকোনো প্রশ্নের বিভাগ, ধরন (CQ / SHORT / DESCRIPTIVE / MATH), পূর্ণমান বা ক/খ/গ/ঘ ভাগ বদলাতে পারবেন</p>
           </div>
-          <div class="flex items-center gap-2">
-            <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-800 text-xs font-bold border border-brand-200">হিসাবকৃত মোট: <span id="computed-total-marks">0</span></span>
-            <button onclick="saveActiveExam(true)" class="touch-btn px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">💾 সেভ</button>
-          </div>
+          <button onclick="saveActiveExam(true)" class="touch-btn px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">💾 সেভ</button>
         </div>
 
         <div id="sections-editor" class="space-y-3"></div>
@@ -541,14 +565,14 @@
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">মডেল নির্বাচন করুন</label>
               <select id="cfg-model-select" onchange="onModelSelectChange(this.value)" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
-                <option value="gemini-2.5-flash">gemini-2.5-flash (দ্রুত ও সাশ্রয়ী)</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro (নির্ভুল বিশ্লেষণ)</option>
-                <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash (সর্বশেষ ও দ্রুত)</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">কাস্টম মডেলের নাম (প্রয়োজনে)</label>
-              <input id="cfg-model-custom" type="text" placeholder="gemini-2.5-flash" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input id="cfg-model-custom" type="text" placeholder="gemini-3.8-flash" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -627,8 +651,7 @@
       bannerDismissed: false
     };
 
-    // Temporary in-memory compressed images (never saved to localStorage to avoid quota issues)
-    let questionImages = []; // { id, dataUrl, base64, sizeKB }
+    let questionImages = [];
     let scriptImages = [];
     let currentGradingMode = 'স্বাভাবিক';
     let slipEditMode = false;
@@ -654,7 +677,7 @@
     // ==================== DEMO DATA ====================
     function buildDemoData() {
       const examId = 'exam_demo_bn1';
-      const demoExam = {
+      return {
         id: examId,
         instPresetId: 'success_academy',
         instName: 'সাকসেস একাডেমি',
@@ -664,14 +687,18 @@
         className: 'এসএসসি / দাখিল ২০২৭',
         date: '২৮-১২-২৬',
         totalMarks: 50,
+        mcqMustAnswer: 10,
+        mcqMarkEach: 1,
         typosAndNotes: [
-          "ক বিভাগের শিরোনামে ৩টি × ১০ = ৩০ লেখা থাকলেও নিচে 'যেকোনো ২টি প্রশ্নের উত্তর দাও' ছাপা হয়েছে। ৫০ পূর্ণমান ঠিক রাখতে ৩টি সৃজনশীলই ধরতে হবে।",
-          "গ বিভাগে (সংক্ষিপ্ত প্রশ্ন) সংশোধিত মান বণ্টন: ১টি জোড়া (ক-৩, খ-৭) = ১০ নম্বর।"
+          "ক বিভাগের শিরোনামে ৩টি × ১০ = ৩০ লেখা থাকলেও নিচে 'যেকোনো ২টি প্রশ্নের উত্তর দাও' ছাপা হয়েছে। ৫০ পূর্ণমান ঠিক রাখতে মান বণ্টন চার্টে 'উত্তর দিতে হবে' সংখ্যা সেট করে নিন।",
+          "গ/ঘ বিভাগে (বর্ণনামূলক প্রশ্ন) মান বণ্টন: ১টি জোড়া (ক-৩, খ-৭) = ১০ নম্বর।"
         ],
         sections: [
           {
             id: 'sec_k',
-            name: 'ক বিভাগ — সৃজনশীল প্রশ্ন (৩টি × ১০ = ৩০)',
+            name: 'ক বিভাগ — সৃজনশীল প্রশ্ন',
+            mustAnswer: 3,
+            marksPerQ: 10,
             questions: [
               {
                 id: 'q1', label: '১নং (অন্ধবধূ)', type: 'CQ', fullMarks: 10,
@@ -710,10 +737,12 @@
           },
           {
             id: 'sec_g',
-            name: 'গ বিভাগ — সংক্ষিপ্ত প্রশ্ন (১টি জোড়া: ক-৩, খ-৭ = ১০)',
+            name: 'গ বিভাগ — বর্ণনামূলক প্রশ্ন',
+            mustAnswer: 1,
+            marksPerQ: 10,
             questions: [
               {
-                id: 'q_g1', label: '১নং (১৯৭১ উপন্যাস)', type: 'SHORT', fullMarks: 10,
+                id: 'q_g1', label: '১নং (১৯৭১ উপন্যাস)', type: 'DESCRIPTIVE', fullMarks: 10,
                 promptSummary: 'সফদরউল্লাহর মানসিক পরিবর্তন ও নীলগঞ্জের জনজীবন',
                 modelAnswer: 'পাকবাহিনীর বর্বরতায় আতঙ্ক ও নীলগঞ্জের শান্ত জীবন ভেঙে পড়া।',
                 subParts: [
@@ -835,7 +864,6 @@
           }
         ]
       };
-      return demoExam;
     }
 
     // ==================== PERSISTENCE ====================
@@ -881,7 +909,7 @@
       populateInstPresets();
       document.getElementById('stu-date').value = todayBn();
       const savedKey = localStorage.getItem(API_KEY_LS) || '';
-      const savedModel = localStorage.getItem(MODEL_LS) || 'gemini-2.5-flash';
+      const savedModel = localStorage.getItem(MODEL_LS) || 'gemini-3.8-flash';
       document.getElementById('cfg-api-key').value = savedKey;
       document.getElementById('cfg-model-custom').value = savedModel;
       const sel = document.getElementById('cfg-model-select');
@@ -957,6 +985,7 @@
     function renderAll() {
       renderExamSelector();
       loadActiveExamIntoForm();
+      renderDistributionChart();
       renderSectionsEditor();
       renderMcqEditor();
       renderGradeTabHeader();
@@ -992,6 +1021,8 @@
         className: 'এসএসসি ২০২৭',
         date: todayBn(),
         totalMarks: 50,
+        mcqMustAnswer: 10,
+        mcqMarkEach: 1,
         typosAndNotes: [],
         sections: [],
         mcqKey: [],
@@ -1081,9 +1112,23 @@
       ex.className = document.getElementById('exam-class').value;
       ex.date = document.getElementById('exam-date').value;
       ex.totalMarks = Number(document.getElementById('exam-total-marks').value) || 0;
+      // Keep all evaluations aligned with the fixed exam totalMarks
+      (ex.evaluations || []).forEach(ev => {
+        if (ex.totalMarks > 0) ev.totalFull = ex.totalMarks;
+      });
       saveState();
+      computeExamTotal();
       renderExamSelector();
       renderGradeTabHeader();
+    }
+
+    function getSectionDefaults(sec) {
+      const totalQ = (sec.questions || []).length;
+      const mustAns = sec.mustAnswer !== undefined ? Number(sec.mustAnswer) : totalQ;
+      const marksEach = sec.marksPerQ !== undefined
+        ? Number(sec.marksPerQ)
+        : (totalQ > 0 ? Number(sec.questions[0].fullMarks) || 0 : 0);
+      return { totalQ, mustAns, marksEach };
     }
 
     function computeExamTotal() {
@@ -1091,13 +1136,86 @@
       if (!ex) return 0;
       let sum = 0;
       (ex.sections || []).forEach(sec => {
-        (sec.questions || []).forEach(q => {
-          sum += Number(q.fullMarks) || 0;
-        });
+        const { mustAns, marksEach } = getSectionDefaults(sec);
+        sum += mustAns * marksEach;
       });
-      sum += (ex.mcqKey || []).length;
-      document.getElementById('computed-total-marks').textContent = toBn(sum);
+      const mcqLen = (ex.mcqKey || []).length;
+      const mcqMust = ex.mcqMustAnswer !== undefined ? Number(ex.mcqMustAnswer) : mcqLen;
+      const mcqEach = ex.mcqMarkEach !== undefined ? Number(ex.mcqMarkEach) : 1;
+      sum += mcqMust * mcqEach;
+
+      const target = Number(ex.totalMarks) || 0;
+      const compEl = document.getElementById('computed-total-marks');
+      const targEl = document.getElementById('target-total-marks-lbl');
+      const badgeEl = document.getElementById('dist-status-badge');
+      if (compEl) compEl.textContent = toBn(sum);
+      if (targEl) targEl.textContent = toBn(target);
+      if (badgeEl) {
+        if (target > 0 && sum === target) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-300';
+        } else {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-amber-50 text-amber-900 text-xs font-bold border border-amber-300';
+        }
+      }
       return sum;
+    }
+
+    function renderDistributionChart() {
+      const ex = getActiveExam();
+      const tbody = document.getElementById('distribution-chart-tbody');
+      if (!ex || !tbody) return;
+      const secRows = (ex.sections || []).map((sec, sIdx) => {
+        const { totalQ, mustAns, marksEach } = getSectionDefaults(sec);
+        const secTotal = mustAns * marksEach;
+        return `
+          <tr>
+            <td class="p-1.5 border border-slate-200">
+              <input type="text" value="${escapeAttr(sec.name)}" onchange="updateSectionName(${sIdx}, this.value)" class="w-full h-8 px-2 rounded border border-slate-300 text-xs font-semibold" />
+            </td>
+            <td class="p-1.5 border border-slate-200 text-center font-bold text-slate-700">${toBn(totalQ)}</td>
+            <td class="p-1.5 border border-slate-200 text-center">
+              <input type="number" min="0" value="${mustAns}" onchange="updateSectionDist(${sIdx}, 'mustAnswer', Number(this.value))" class="w-16 h-8 px-1 rounded border border-brand-400 bg-brand-50/40 text-xs font-bold text-center text-brand-800" />
+            </td>
+            <td class="p-1.5 border border-slate-200 text-center">
+              <input type="number" step="0.5" min="0" value="${marksEach}" onchange="updateSectionDist(${sIdx}, 'marksPerQ', Number(this.value))" class="w-16 h-8 px-1 rounded border border-slate-300 text-xs font-bold text-center" />
+            </td>
+            <td class="p-1.5 border border-slate-200 text-center font-bold text-brand-800">${toBn(secTotal)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const mcqLen = (ex.mcqKey || []).length;
+      const mcqMust = ex.mcqMustAnswer !== undefined ? Number(ex.mcqMustAnswer) : mcqLen;
+      const mcqEach = ex.mcqMarkEach !== undefined ? Number(ex.mcqMarkEach) : 1;
+      const mcqRow = mcqLen > 0 ? `
+        <tr class="bg-slate-50/70">
+          <td class="p-1.5 border border-slate-200 font-semibold text-xs text-slate-800">খ বিভাগ — বহুনির্বাচনি (MCQ)</td>
+          <td class="p-1.5 border border-slate-200 text-center font-bold text-slate-700">${toBn(mcqLen)}</td>
+          <td class="p-1.5 border border-slate-200 text-center">
+            <input type="number" min="0" value="${mcqMust}" onchange="updateMcqDist('mcqMustAnswer', Number(this.value))" class="w-16 h-8 px-1 rounded border border-brand-400 bg-brand-50/40 text-xs font-bold text-center text-brand-800" />
+          </td>
+          <td class="p-1.5 border border-slate-200 text-center">
+            <input type="number" step="0.5" min="0" value="${mcqEach}" onchange="updateMcqDist('mcqMarkEach', Number(this.value))" class="w-16 h-8 px-1 rounded border border-slate-300 text-xs font-bold text-center" />
+          </td>
+          <td class="p-1.5 border border-slate-200 text-center font-bold text-brand-800">${toBn(mcqMust * mcqEach)}</td>
+        </tr>
+      ` : '';
+
+      tbody.innerHTML = (secRows + mcqRow) || `<tr><td colspan="5" class="p-3 text-center text-xs text-slate-400 border border-slate-200">প্রশ্ন যোগ করলে এখানে মান বণ্টন চার্ট দেখাবে।</td></tr>`;
+      computeExamTotal();
+    }
+
+    function updateSectionDist(sIdx, field, val) {
+      const ex = getActiveExam();
+      ex.sections[sIdx][field] = Math.max(0, val);
+      saveState();
+      renderDistributionChart();
+    }
+    function updateMcqDist(field, val) {
+      const ex = getActiveExam();
+      ex[field] = Math.max(0, val);
+      saveState();
+      renderDistributionChart();
     }
 
     function renderSectionsEditor() {
@@ -1105,9 +1223,10 @@
       const wrap = document.getElementById('sections-editor');
       if (!ex || !ex.sections || !ex.sections.length) {
         wrap.innerHTML = `<div class="p-4 rounded-xl border border-dashed border-slate-300 text-center text-xs sm:text-sm text-slate-500">এখনো কোনো প্রশ্ন যোগ করা হয়নি। উপরে প্রশ্নপত্রের ছবি দিয়ে <strong>"প্রশ্ন পড়ুন ও সমাধান তৈরি করুন"</strong> চাপুন অথবা "+ নতুন বিভাগ যোগ" করুন।</div>`;
-        computeExamTotal();
+        renderDistributionChart();
         return;
       }
+      const sectionOptions = ex.sections.map((s, idx) => ({ idx, name: s.name }));
       wrap.innerHTML = ex.sections.map((sec, sIdx) => `
         <div class="border border-slate-200 rounded-xl overflow-hidden">
           <div class="bg-slate-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200">
@@ -1125,15 +1244,25 @@
                   <span class="text-xs font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full border border-brand-200">পূর্ণমান: ${toBn(q.fullMarks || 0)}</span>
                 </summary>
                 <div class="mt-2.5 pt-2.5 border-t border-slate-200 space-y-2">
-                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                     <div class="col-span-2">
                       <label class="text-[10px] font-semibold text-slate-500">প্রশ্নের লেবেল</label>
                       <input type="text" value="${escapeAttr(q.label)}" onchange="updateQuestionField(${sIdx},${qIdx},'label',this.value)" class="w-full h-9 px-2 rounded-lg border border-slate-300 text-xs bg-white" />
                     </div>
                     <div>
+                      <label class="text-[10px] font-semibold text-slate-500">বিভাগ পরিবর্তন</label>
+                      <select onchange="moveQuestionToSection(${sIdx},${qIdx},Number(this.value))" class="w-full h-9 px-2 rounded-lg border border-slate-300 text-xs bg-white">
+                        ${sectionOptions.map(so => `<option value="${so.idx}" ${so.idx===sIdx?'selected':''}>${escapeHtml(so.name.split('—')[0].trim())}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
                       <label class="text-[10px] font-semibold text-slate-500">ধরন</label>
                       <select onchange="updateQuestionField(${sIdx},${qIdx},'type',this.value)" class="w-full h-9 px-2 rounded-lg border border-slate-300 text-xs bg-white">
-                        ${['CQ','SHORT','MATH','MCQ'].map(t => `<option value="${t}" ${q.type===t?'selected':''}>${t}</option>`).join('')}
+                        <option value="CQ" ${q.type==='CQ'?'selected':''}>CQ (সৃজনশীল)</option>
+                        <option value="DESCRIPTIVE" ${q.type==='DESCRIPTIVE'?'selected':''}>বর্ণনামূলক</option>
+                        <option value="SHORT" ${q.type==='SHORT'?'selected':''}>SHORT (সংক্ষিপ্ত)</option>
+                        <option value="MATH" ${q.type==='MATH'?'selected':''}>MATH (গণিত)</option>
+                        <option value="MCQ" ${q.type==='MCQ'?'selected':''}>MCQ</option>
                       </select>
                     </div>
                     <div>
@@ -1147,7 +1276,7 @@
                   </div>
                   ${(q.subParts && q.subParts.length) ? `
                     <div class="space-y-1.5">
-                      <div class="text-[10px] font-bold text-slate-600">অংশভিত্তিক নম্বর ও উত্তর (ক/খ/গ/ঘ):</div>
+                      <div class="text-[10px] font-bold text-slate-600">অংশভিত্তিক নম্বর ও উত্তর (যেমন ক=৩, খ=৭):</div>
                       ${q.subParts.map((sp, spIdx) => `
                         <div class="flex flex-wrap sm:flex-nowrap items-start gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200">
                           <input type="text" value="${escapeAttr(sp.label)}" onchange="updateSubPart(${sIdx},${qIdx},${spIdx},'label',this.value)" class="w-12 h-8 px-1.5 rounded border border-slate-300 text-xs font-bold text-center" />
@@ -1168,16 +1297,28 @@
           </div>
         </div>
       `).join('');
-      computeExamTotal();
+      renderDistributionChart();
+    }
+
+    function moveQuestionToSection(fromSecIdx, qIdx, toSecIdx) {
+      if (fromSecIdx === toSecIdx) return;
+      const ex = getActiveExam();
+      const [q] = ex.sections[fromSecIdx].questions.splice(qIdx, 1);
+      if (!ex.sections[toSecIdx].questions) ex.sections[toSecIdx].questions = [];
+      ex.sections[toSecIdx].questions.push(q);
+      saveState();
+      renderSectionsEditor();
+      showToast('প্রশ্নটি নতুন বিভাগে সরানো হয়েছে');
     }
 
     function updateSectionName(sIdx, val) {
       getActiveExam().sections[sIdx].name = val;
       saveState();
+      renderSectionsEditor();
     }
     function addSectionPrompt() {
       const ex = getActiveExam();
-      ex.sections.push({ id: uid('sec'), name: 'নতুন বিভাগ', questions: [{ id: uid('q'), label: '১নং প্রশ্ন', type: 'SHORT', fullMarks: 5, promptSummary: '', modelAnswer: '', subParts: [] }] });
+      ex.sections.push({ id: uid('sec'), name: 'নতুন বিভাগ — বর্ণনামূলক প্রশ্ন', mustAnswer: 1, marksPerQ: 10, questions: [{ id: uid('q'), label: '১নং প্রশ্ন', type: 'DESCRIPTIVE', fullMarks: 10, promptSummary: '', modelAnswer: '', subParts: [{ label: 'ক', marks: 3, answer: '' }, { label: 'খ', marks: 7, answer: '' }] }] });
       saveState(); renderSectionsEditor();
     }
     function removeSection(sIdx) {
@@ -1186,8 +1327,10 @@
     }
     function addQuestionToSection(sIdx) {
       const ex = getActiveExam();
-      const num = ex.sections[sIdx].questions.length + 1;
-      ex.sections[sIdx].questions.push({ id: uid('q'), label: `${toBn(num)}নং প্রশ্ন`, type: 'CQ', fullMarks: 10, promptSummary: '', modelAnswer: '', subParts: [] });
+      const sec = ex.sections[sIdx];
+      const num = sec.questions.length + 1;
+      const m = sec.marksPerQ !== undefined ? Number(sec.marksPerQ) : 10;
+      sec.questions.push({ id: uid('q'), label: `${toBn(num)}নং প্রশ্ন`, type: 'CQ', fullMarks: m, promptSummary: '', modelAnswer: '', subParts: [] });
       saveState(); renderSectionsEditor();
     }
     function removeQuestion(sIdx, qIdx) {
@@ -1196,7 +1339,7 @@
     }
     function updateQuestionField(sIdx, qIdx, field, val) {
       getActiveExam().sections[sIdx].questions[qIdx][field] = val;
-      saveState(); computeExamTotal();
+      saveState(); renderDistributionChart();
     }
     function addSubPart(sIdx, qIdx) {
       const q = getActiveExam().sections[sIdx].questions[qIdx];
@@ -1212,7 +1355,7 @@
         q.fullMarks = q.subParts.reduce((a, b) => a + (Number(b.marks) || 0), 0);
         renderSectionsEditor();
       }
-      saveState(); computeExamTotal();
+      saveState(); renderDistributionChart();
     }
     function removeSubPart(sIdx, qIdx, spIdx) {
       const q = getActiveExam().sections[sIdx].questions[qIdx];
@@ -1227,7 +1370,7 @@
       document.getElementById('mcq-count').textContent = toBn(list.length);
       if (!list.length) {
         grid.innerHTML = `<p class="text-xs text-slate-400 col-span-full">কোনো MCQ যোগ করা হয়নি।</p>`;
-        computeExamTotal();
+        renderDistributionChart();
         return;
       }
       grid.innerHTML = list.map((m, idx) => `
@@ -1240,12 +1383,13 @@
           <button onclick="removeMcq(${idx})" class="text-red-500 text-xs font-bold px-1">✕</button>
         </div>
       `).join('');
-      computeExamTotal();
+      renderDistributionChart();
     }
     function addMcqRow() {
       const ex = getActiveExam();
       if (!ex.mcqKey) ex.mcqKey = [];
       ex.mcqKey.push({ no: ex.mcqKey.length + 1, correctOption: 'ক', answerText: '', note: '' });
+      if (ex.mcqMustAnswer === undefined) ex.mcqMustAnswer = ex.mcqKey.length;
       saveState(); renderMcqEditor();
     }
     function updateMcq(idx, field, val) {
@@ -1260,14 +1404,9 @@
     }
     function saveActiveExam(notify = false) {
       syncExamMeta();
-      const computed = computeExamTotal();
-      if (computed > 0 && !getActiveExam().totalMarks) {
-        getActiveExam().totalMarks = computed;
-        document.getElementById('exam-total-marks').value = computed;
-      }
       saveState();
       renderExamSelector();
-      if (notify) showToast('✅ উত্তরপত্র ও নম্বর বণ্টন সেভ হয়েছে');
+      if (notify) showToast('✅ উত্তরপত্র ও মান বণ্টন সেভ হয়েছে');
     }
 
     // ==================== IMAGE COMPRESSION (HTML5 CANVAS) ====================
@@ -1375,7 +1514,7 @@
       return (localStorage.getItem(API_KEY_LS) || defaultApiKey || '').trim();
     }
     function getActiveModel() {
-      return (localStorage.getItem(MODEL_LS) || document.getElementById('cfg-model-custom')?.value || 'gemini-2.5-flash').trim();
+      return (localStorage.getItem(MODEL_LS) || document.getElementById('cfg-model-custom')?.value || 'gemini-3.8-flash').trim();
     }
 
     function updateApiStatusUI() {
@@ -1469,6 +1608,8 @@ JSON কাঠামো:
     {
       "id": "sec_1",
       "name": "ক বিভাগ — সৃজনশীল প্রশ্ন",
+      "mustAnswer": 3,
+      "marksPerQ": 10,
       "questions": [
         {
           "id": "q1",
@@ -1491,7 +1632,11 @@ JSON কাঠামো:
     { "no": 1, "correctOption": "ক", "answerText": "সঠিক উত্তর", "note": "" }
   ]
 }
-নোট: MCQ প্রশ্নগুলো শুধুমাত্র mcqKey-তে রাখো, sections-এ আবার দিও না। সব লেখা সহজ ও নির্ভুল বাংলায় দাও।`;
+নোট:
+- MCQ প্রশ্নগুলো শুধুমাত্র mcqKey-তে রাখো, sections-এ আবার দিও না।
+- প্রতিটি বিভাগে "mustAnswer" (যেকোনো কয়টির উত্তর দিতে হবে) ও "marksPerQ" (প্রতি প্রশ্নের মান) নির্ভুলভাবে দাও।
+- বর্ণনামূলক প্রশ্ন হলে type দাও "DESCRIPTIVE", সংক্ষিপ্ত হলে "SHORT", সৃজনশীল হলে "CQ", গণিত হলে "MATH"।
+- সব লেখা সহজ ও নির্ভুল বাংলায় দাও।`;
 
       try {
         const result = await callGeminiVision(prompt, questionImages, true);
@@ -1502,9 +1647,11 @@ JSON কাঠামো:
         ex.typosAndNotes = Array.isArray(result.typosAndNotes) ? result.typosAndNotes : [];
         ex.sections = Array.isArray(result.sections) ? result.sections : [];
         ex.mcqKey = Array.isArray(result.mcqKey) ? result.mcqKey : [];
+        ex.mcqMustAnswer = ex.mcqKey.length;
+        ex.mcqMarkEach = 1;
         saveState();
         renderAll();
-        showToast('✅ প্রশ্নপত্র সমাধান হয়ে উত্তরপত্র তৈরি হয়েছে! নিচে দেখে নিন।');
+        showToast('✅ প্রশ্নপত্র সমাধান হয়ে উত্তরপত্র তৈরি হয়েছে! মান বণ্টন চার্টটি দেখে নিন।');
       } catch (err) {
         errBox.textContent = err.message;
         errBox.classList.remove('hidden');
@@ -1573,11 +1720,14 @@ JSON কাঠামো:
         examTitle: ex.title,
         subject: ex.subject,
         totalMarks: ex.totalMarks,
+        mcqMustAnswer: ex.mcqMustAnswer,
+        mcqMarkEach: ex.mcqMarkEach,
         sections: ex.sections,
         mcqKey: ex.mcqKey
       };
 
       const prompt = `তুমি একজন অভিজ্ঞ ও সহানুভূতিশীল শিক্ষক। নিচের শিক্ষার্থীর হাতে লেখা খাতার ছবিগুলো (পাতা ক্রম অনুযায়ী) এই উত্তরপত্র ও নম্বর বণ্টনের সাথে মিলিয়ে মূল্যায়ন করো।
+গুরুত্বপূর্ণ নিয়ম: পরীক্ষার নির্ধারিত মোট পূর্ণমান হলো অবশ্যই ${ex.totalMarks || 50}। কোনো বিভাগের extra/optional প্রশ্ন যোগ করে totalFull বাড়াবে না—প্রতিটি বিভাগে mustAnswer অনুযায়ী যতটি উত্তর দেওয়া বাধ্যতামূলক, সেই অনুযায়ীই হিসাব করবে।
 মূল্যায়নের ধরন: ${currentGradingMode} মূল্যায়ন (${currentGradingMode === 'সহজ' ? 'উৎসাহমূলক, মূল ভাব ধরলে ছাড় দাও' : 'বোর্ড মান, সঠিক তথ্য ও বানান বিবেচনা করো'})।
 শিক্ষার্থীর তথ্য: নাম="${stuNameInput || 'খাতা থেকে পড়ো'}", রোল="${stuRollInput || 'খাতা থেকে পড়ো'}", তারিখ="${stuDateInput}".
 শিক্ষকের বিশেষ নির্দেশনা: ${teacherNote || 'নেই'}
@@ -1624,7 +1774,7 @@ JSON কাঠামো:
           date: result.date || stuDateInput,
           mode: currentGradingMode,
           totalObtained: Number(result.totalObtained) || 0,
-          totalFull: Number(result.totalFull) || Number(ex.totalMarks) || 50,
+          totalFull: Number(ex.totalMarks) || Number(result.totalFull) || 50,
           sectionBreakdown: Array.isArray(result.sectionBreakdown) ? result.sectionBreakdown : [],
           mcqResults: Array.isArray(result.mcqResults) ? result.mcqResults : [],
           mistakes: Array.isArray(result.mistakes) ? result.mistakes : [],
@@ -1652,13 +1802,16 @@ JSON কাঠামো:
 
     function recalcEvalTotals(ev) {
       if (!ev || !ev.sectionBreakdown) return;
-      let obt = 0, full = 0;
+      let obt = 0;
       ev.sectionBreakdown.forEach(row => {
         obt += Number(row.obtainedMarks) || 0;
-        full += Number(row.fullMarks) || 0;
       });
       ev.totalObtained = Math.round(obt * 100) / 100;
-      if (full > 0) ev.totalFull = full;
+      // ALWAYS lock totalFull to the active exam's configured totalMarks (e.g. 50, 100, 40)
+      const ex = getActiveExam();
+      if (ex && Number(ex.totalMarks) > 0) {
+        ev.totalFull = Number(ex.totalMarks);
+      }
     }
 
     // ==================== TAB 3: SLIP & PRINT ====================
@@ -1712,7 +1865,8 @@ JSON কাঠামো:
     }
 
     function buildSingleSlipHtml(ex, ev, layoutClass) {
-      const pct = ev.totalFull > 0 ? Math.round((ev.totalObtained / ev.totalFull) * 100) : 0;
+      const displayFull = Number(ex.totalMarks) > 0 ? Number(ex.totalMarks) : (Number(ev.totalFull) || 50);
+      const pct = displayFull > 0 ? Math.round((ev.totalObtained / displayFull) * 100) : 0;
       const hideAlerts = document.getElementById('chk-hide-alerts').checked;
       const hasSubCols = (ev.sectionBreakdown || []).some(r => r.subScores && r.subScores.length > 0);
 
@@ -1802,7 +1956,7 @@ JSON কাঠামো:
             </div>
             <div class="score-badge bg-brand-50 border border-brand-600 text-brand-900 rounded-md px-2.5 py-1 text-center">
               <div class="text-[9px] font-semibold leading-none">প্রাপ্ত নম্বর</div>
-              <div class="text-sm sm:text-base font-bold leading-tight">${toBn(ev.totalObtained)} / ${toBn(ev.totalFull)}</div>
+              <div class="text-sm sm:text-base font-bold leading-tight">${toBn(ev.totalObtained)} / ${toBn(displayFull)}</div>
               <div class="text-[9px] font-semibold leading-none">(${toBn(pct)}%)</div>
             </div>
           </div>
@@ -1959,8 +2113,9 @@ JSON কাঠামো:
       const ex = getActiveExam();
       const ev = getActiveEval();
       if (!ex || !ev) return;
-      const pct = ev.totalFull > 0 ? Math.round((ev.totalObtained / ev.totalFull) * 100) : 0;
-      const text = `${ex.instName}\nপরীক্ষা: ${ex.subject} (${ex.title})\nশিক্ষার্থী: ${ev.studentName} | রোল: ${ev.roll} | তারিখ: ${ev.date}\nপ্রাপ্ত নম্বর: ${toBn(ev.totalObtained)} / ${toBn(ev.totalFull)} (${toBn(pct)}%)\n\nমূল ভুলগুলো:\n${(ev.mistakes||[]).map(m=>'• '+m.ref+': '+m.text).join('\n')}\n\nপরামর্শ:\n${(ev.tips||[]).map(t=>'✓ '+t).join('\n')}`;
+      const displayFull = Number(ex.totalMarks) > 0 ? Number(ex.totalMarks) : (Number(ev.totalFull) || 50);
+      const pct = displayFull > 0 ? Math.round((ev.totalObtained / displayFull) * 100) : 0;
+      const text = `${ex.instName}\nপরীক্ষা: ${ex.subject} (${ex.title})\nশিক্ষার্থী: ${ev.studentName} | রোল: ${ev.roll} | তারিখ: ${ev.date}\nপ্রাপ্ত নম্বর: ${toBn(ev.totalObtained)} / ${toBn(displayFull)} (${toBn(pct)}%)\n\nমূল ভুলগুলো:\n${(ev.mistakes||[]).map(m=>'• '+m.ref+': '+m.text).join('\n')}\n\nপরামর্শ:\n${(ev.tips||[]).map(t=>'✓ '+t).join('\n')}`;
       const ta = document.createElement('textarea');
       ta.value = text;
       document.body.appendChild(ta);
@@ -1990,15 +2145,17 @@ JSON কাঠামো:
         tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400 text-xs">কোনো ফলাফল পাওয়া যায়নি।</td></tr>`;
         return;
       }
+      const displayFull = Number(ex.totalMarks) > 0 ? Number(ex.totalMarks) : 50;
       tbody.innerHTML = list.map(ev => {
-        const pct = ev.totalFull > 0 ? Math.round((ev.totalObtained / ev.totalFull) * 100) : 0;
+        const full = Number(ex.totalMarks) > 0 ? displayFull : ev.totalFull;
+        const pct = full > 0 ? Math.round((ev.totalObtained / full) * 100) : 0;
         const checked = selectedFor2Up.includes(ev.id);
         return `
           <tr class="hover:bg-slate-50">
             <td class="p-2 text-center"><input type="checkbox" ${checked?'checked':''} onchange="toggle2UpSelect('${ev.id}', this.checked)" class="w-4 h-4 accent-brand-700" /></td>
             <td class="p-2 font-semibold">${escapeHtml(ev.roll)}</td>
             <td class="p-2 font-bold text-slate-800">${escapeHtml(ev.studentName)}</td>
-            <td class="p-2 text-center font-bold text-brand-700">${toBn(ev.totalObtained)} / ${toBn(ev.totalFull)}</td>
+            <td class="p-2 text-center font-bold text-brand-700">${toBn(ev.totalObtained)} / ${toBn(full)}</td>
             <td class="p-2 text-center text-xs">${toBn(pct)}%</td>
             <td class="p-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${ev.mode==='সহজ'?'bg-amber-100 text-amber-800':'bg-brand-50 text-brand-800'}">${escapeHtml(ev.mode)}</span></td>
             <td class="p-2 text-center text-xs text-slate-500">${escapeHtml(ev.date)}</td>
@@ -2055,8 +2212,9 @@ JSON কাঠামো:
       }
       const rows = [['রোল','শিক্ষার্থীর নাম','প্রাপ্ত নম্বর','পূর্ণমান','শতকরা','মূল্যায়নের ধরন','তারিখ']];
       ex.evaluations.forEach(ev => {
-        const pct = ev.totalFull > 0 ? Math.round((ev.totalObtained / ev.totalFull) * 100) : 0;
-        rows.push([ev.roll, ev.studentName, ev.totalObtained, ev.totalFull, pct + '%', ev.mode, ev.date]);
+        const full = Number(ex.totalMarks) > 0 ? Number(ex.totalMarks) : ev.totalFull;
+        const pct = full > 0 ? Math.round((ev.totalObtained / full) * 100) : 0;
+        rows.push([ev.roll, ev.studentName, ev.totalObtained, full, pct + '%', ev.mode, ev.date]);
       });
       const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -2079,7 +2237,7 @@ JSON কাঠামো:
     }
     function saveApiSettings() {
       const key = document.getElementById('cfg-api-key').value.trim();
-      const model = document.getElementById('cfg-model-custom').value.trim() || 'gemini-2.5-flash';
+      const model = document.getElementById('cfg-model-custom').value.trim() || 'gemini-3.8-flash';
       localStorage.setItem(API_KEY_LS, key);
       localStorage.setItem(MODEL_LS, model);
       updateApiStatusUI();
