@@ -70,11 +70,13 @@
           <p id="header-active-exam" class="text-[11px] text-teal-100 truncate">লোড হচ্ছে...</p>
         </div>
       </div>
+      <!-- Desktop 5 Tabs -->
       <nav class="hidden md:flex items-center gap-1 bg-brand-800/60 p-1 rounded-xl">
         <button onclick="switchTab('exam')" id="dtab-exam" class="px-3 py-1.5 rounded-lg text-sm font-medium transition">১. প্রশ্ন ও সমাধান</button>
         <button onclick="switchTab('grade')" id="dtab-grade" class="px-3 py-1.5 rounded-lg text-sm font-medium transition">২. খাতা মূল্যায়ন</button>
         <button onclick="switchTab('slip')" id="dtab-slip" class="px-3 py-1.5 rounded-lg text-sm font-medium transition">৩. স্লিপ ও প্রিন্ট</button>
-        <button onclick="switchTab('settings')" id="dtab-settings" class="px-3 py-1.5 rounded-lg text-sm font-medium transition">৪. ইতিহাস ও সেটিংস</button>
+        <button onclick="switchTab('students')" id="dtab-students" class="px-3 py-1.5 rounded-lg text-sm font-medium transition">৪. শিক্ষার্থীর তালিকা</button>
+        <button onclick="switchTab('settings')" id="dtab-settings" class="px-3 py-1.5 rounded-lg text-sm font-medium transition">৫. সেটিংস</button>
       </nav>
       <button onclick="switchTab('settings')" id="api-status-pill" class="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-white/15">
         <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -287,24 +289,24 @@
       <div id="slip-render-area" class="pb-4"></div>
     </section>
 
-    <!-- ==================== TAB 4: ইতিহাস ও সেটিংস ==================== -->
-    <section id="tab-settings" class="hidden space-y-4">
+    <!-- ==================== TAB 4: মূল্যায়নকৃত শিক্ষার্থীর তালিকা (আলাদা ট্যাব) ==================== -->
+    <section id="tab-students" class="hidden space-y-4">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-800">📊 মূল্যায়নকৃত শিক্ষার্থীদের তালিকা</h2>
+            <h2 class="text-base font-bold text-slate-800">📊 মূল্যায়নকৃত শিক্ষার্থীর তালিকা</h2>
             <p id="history-exam-label" class="text-xs text-slate-500">—</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="printSelectedTwo()" id="btn-print-2up-selected" class="hidden touch-btn px-3 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-semibold">✂ নির্বাচিত ২টি প্রিন্ট</button>
-            <button onclick="exportCSV()" class="touch-btn px-3 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold">📊 CSV এক্সপোর্ট</button>
+            <button onclick="exportCSV()" class="touch-btn px-3 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold">📊 CSV এক্সপোর্ট (Excel)</button>
           </div>
         </div>
         <input id="history-search" type="text" oninput="renderHistoryTable()" placeholder="নাম বা রোল দিয়ে খুঁজুন..." class="w-full sm:max-w-xs h-10 px-3 rounded-xl border border-slate-300 text-sm" />
         <div class="overflow-x-auto">
           <table class="w-full text-sm border-collapse min-w-[540px]">
             <thead>
-              <tr class="bg-slate-100 text-slate-700 text-xs">
+              <tr class="bg-brand-50 text-brand-900 text-xs">
                 <th class="p-2 border-b text-center w-10">২-আপ</th>
                 <th class="p-2 border-b text-left">রোল</th>
                 <th class="p-2 border-b text-left">শিক্ষার্থীর নাম</th>
@@ -319,12 +321,14 @@
           </table>
         </div>
       </div>
+    </section>
 
-      <!-- MULTI-API KEY SECTION (10+ SLOTS WITH AUTO-ROTATION) -->
+    <!-- ==================== TAB 5: সেটিংস (আলাদা ট্যাব) ==================== -->
+    <section id="tab-settings" class="hidden space-y-4">
       <div class="bg-white rounded-2xl shadow-sm border border-brand-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-800">🔑 Gemini API Key ব্যবস্থাপনা (১০+ Key স্লট ও অটো-রোটেট)</h2>
+            <h2 class="text-base font-bold text-slate-800">🔑 Gemini API Key ব্যবস্থাপনা (১১+ Key স্লট ও অটো-রোটেট)</h2>
             <p class="text-xs text-slate-500">একটি Key-এর কোটা শেষ হলে (429) বা এরর দিলে অ্যাপ নিজেই পরের সক্রিয় Key ব্যবহার করবে।</p>
           </div>
           <span id="settings-api-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">০টি সক্রিয়</span>
@@ -367,11 +371,13 @@
     </section>
   </main>
 
-  <nav class="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 shadow-lg grid grid-cols-4 h-16" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
-    <button onclick="switchTab('exam')" id="mtab-exam" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold"><span class="text-lg">📄</span><span>প্রশ্ন</span></button>
-    <button onclick="switchTab('grade')" id="mtab-grade" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold"><span class="text-lg">✨</span><span>মূল্যায়ন</span></button>
-    <button onclick="switchTab('slip')" id="mtab-slip" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold"><span class="text-lg">🖨️</span><span>স্লিপ</span></button>
-    <button onclick="switchTab('settings')" id="mtab-settings" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold"><span class="text-lg">⚙️</span><span>সেটিংস</span></button>
+  <!-- Mobile 5 Tabs -->
+  <nav class="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 shadow-lg grid grid-cols-5 h-16" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+    <button onclick="switchTab('exam')" id="mtab-exam" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"><span class="text-base">📄</span><span>প্রশ্ন</span></button>
+    <button onclick="switchTab('grade')" id="mtab-grade" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"><span class="text-base">✨</span><span>মূল্যায়ন</span></button>
+    <button onclick="switchTab('slip')" id="mtab-slip" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"><span class="text-base">🖨️</span><span>স্লিপ</span></button>
+    <button onclick="switchTab('students')" id="mtab-students" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"><span class="text-base">👨‍🎓</span><span>তালিকা</span></button>
+    <button onclick="switchTab('settings')" id="mtab-settings" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"><span class="text-base">⚙️</span><span>সেটিংস</span></button>
   </nav>
 
   <div id="toast" class="no-print fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-xl"></div>
@@ -389,7 +395,7 @@
     ];
 
     let appState = { exams: [], activeExamId: null, activeEvalId: null };
-    let apiKeys = []; // Array of strings (10+ slots supported)
+    let apiKeys = [];
     let activeKeyIdx = 0;
     let questionImages = [], scriptImages = [];
     let currentGradingMode = 'স্বাভাবিক', slipEditMode = false, printBW = false, selectedFor2Up = [];
@@ -413,7 +419,7 @@
           }
         }
       } catch(e) {}
-      const oldKey = (localStorage.getItem(API_KEY_LS) || '').trim();
+      const oldKey = (localStorage.getItem(API_KEY_OLD_LS) || '').trim();
       apiKeys = [oldKey];
       while (apiKeys.length < 11) apiKeys.push('');
     }
@@ -436,14 +442,13 @@
     function updateApiStatusUI() {
       const count = getValidKeys().length;
       document.getElementById('api-status-dot').className = count > 0 ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
-      document.getElementById('api-status-text').textContent = count > 0 ? `${toBn(count)}টি API` : 'API সেটআপ';
+      document.getElementById('api-status-text').textContent = count > 0 ? `${toBn(count)}টি API` : 'API';
       document.getElementById('settings-api-badge').className = count > 0 ? 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800' : 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800';
       document.getElementById('settings-api-badge').textContent = count > 0 ? `${toBn(count)}টি Key সক্রিয়` : '০টি সক্রিয়';
     }
     function saveApiSettings() {
       localStorage.setItem(API_KEYS_LS, JSON.stringify(apiKeys));
-      const firstValid = getValidKeys()[0] || '';
-      localStorage.setItem(API_KEY_OLD_LS, firstValid);
+      localStorage.setItem(API_KEY_OLD_LS, getValidKeys()[0] || '');
       const model = document.getElementById('cfg-model-custom').value.trim() || 'gemini-3.8-flash';
       localStorage.setItem(MODEL_LS, model);
       updateApiStatusUI();
@@ -470,7 +475,7 @@
           const data = await resp.json().catch(() => ({}));
           if (!resp.ok) {
             lastErr = `API ত্রুটি (${resp.status}): ${data?.error?.message || ''}`;
-            if (resp.status === 429 || resp.status === 403 || resp.status === 401) continue; // Auto-rotate to next key
+            if (resp.status === 429 || resp.status === 403 || resp.status === 401) continue;
             throw new Error(lastErr);
           }
           activeKeyIdx = idx;
@@ -538,13 +543,14 @@
     }
 
     function switchTab(tab) {
-      ['exam','grade','slip','settings'].forEach(t => {
+      ['exam','grade','slip','students','settings'].forEach(t => {
         document.getElementById('tab-'+t).classList.toggle('hidden', t!==tab);
         const dt=document.getElementById('dtab-'+t); if(dt) dt.className=t===tab?'px-3 py-1.5 rounded-lg text-sm font-bold bg-white text-brand-800 shadow-sm':'px-3 py-1.5 rounded-lg text-sm font-medium text-teal-100';
-        const mt=document.getElementById('mtab-'+t); if(mt) mt.className=t===tab?'flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-brand-700 bg-brand-50':'flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500';
+        const mt=document.getElementById('mtab-'+t); if(mt) mt.className=t===tab?'flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-brand-700 bg-brand-50':'flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500';
       });
       if(tab==='slip') renderSlipTab();
-      if(tab==='settings') { renderHistoryTable(); renderApiKeySlots(); }
+      if(tab==='students') renderHistoryTable();
+      if(tab==='settings') renderApiKeySlots();
       if(tab==='grade') renderGradeTabHeader();
       window.scrollTo({top:0,behavior:'smooth'});
     }
@@ -644,7 +650,8 @@
 
     function renderHistoryTable() {
       const ex=getActiveExam(); const tbody=document.getElementById('history-tbody');
-      const list=ex?.evaluations||[];
+      const q=(document.getElementById('history-search')?.value||'').trim().toLowerCase();
+      const list=(ex?.evaluations||[]).filter(ev=>ev.studentName.toLowerCase().includes(q)||String(ev.roll).toLowerCase().includes(q));
       document.getElementById('history-exam-label').textContent=ex?`${ex.subject} — ${ex.title} (${toBn(list.length)} জন)`:'—';
       if(!list.length){ tbody.innerHTML=`<tr><td colspan="8" class="p-4 text-center text-xs text-slate-400">কোনো ফলাফল নেই।</td></tr>`; return; }
       tbody.innerHTML=list.map(ev=>{ recalcEvalTotals(ex,ev); const pct=ex.totalMarks>0?Math.round(ev.totalObtained/ex.totalMarks*100):0; return `<tr><td class="p-2 text-center"><input type="checkbox" onchange="toggle2UpSelect('${ev.id}',this.checked)" /></td><td class="p-2 font-semibold">${escapeHtml(ev.roll)}</td><td class="p-2 font-bold">${escapeHtml(ev.studentName)}</td><td class="p-2 text-center font-bold text-brand-700">${toBn(ev.totalObtained)}/${toBn(ex.totalMarks)}</td><td class="p-2 text-center">${toBn(pct)}%</td><td class="p-2 text-center">${escapeHtml(ev.mode)}</td><td class="p-2 text-center text-xs">${escapeHtml(ev.date)}</td><td class="p-2 text-right"><button onclick="appState.activeEvalId='${ev.id}';saveState();switchTab('slip');" class="px-2 py-1 rounded bg-brand-50 text-brand-800 text-xs font-bold">স্লিপ</button></td></tr>`; }).join('');
