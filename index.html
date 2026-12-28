@@ -158,7 +158,11 @@
         </div>
         <div id="q-thumbnails" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>
         <div id="q-error-box" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm"></div>
-        <button id="btn-solve-question" onclick="solveQuestionWithAI()" class="w-full touch-btn rounded-xl bg-brand-700 text-white font-bold text-base">
+        <div id="q-loading-box" class="hidden p-3 rounded-xl bg-brand-50 border border-brand-200 flex items-center gap-3 text-brand-900">
+          <span class="spinner-dark"></span>
+          <span id="q-loading-text" class="text-xs sm:text-sm font-bold">AI প্রশ্নপত্র পড়ছে ও সমাধান তৈরি করছে... অনুগ্রহ করে অপেক্ষা করুন।</span>
+        </div>
+        <button id="btn-solve-question" onclick="solveQuestionWithAI()" class="w-full touch-btn rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-base transition">
           <span>🤖 প্রশ্ন পড়ুন ও সমাধান তৈরি করুন</span>
         </button>
       </div>
@@ -251,9 +255,9 @@
         <div id="s-error-box" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm"></div>
         <div id="grading-progress" class="hidden p-4 rounded-xl bg-brand-50 border border-brand-200 flex items-center gap-3 text-brand-900">
           <span class="spinner-dark"></span>
-          <p id="grading-step-text" class="text-sm font-bold">খাতা বিশ্লেষণ চলছে...</p>
+          <p id="grading-step-text" class="text-sm font-bold">খাতা বিশ্লেষণ চলছে... অনুগ্রহ করে অপেক্ষা করুন।</p>
         </div>
-        <button id="btn-grade-script" onclick="gradeStudentScriptWithAI()" class="w-full touch-btn rounded-xl bg-brand-700 text-white font-bold text-base">
+        <button id="btn-grade-script" onclick="gradeStudentScriptWithAI()" class="w-full touch-btn rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-base transition">
           <span>✨ খাতা মূল্যায়ন করুন</span>
         </button>
       </div>
@@ -289,7 +293,7 @@
       <div id="slip-render-area" class="pb-4"></div>
     </section>
 
-    <!-- ==================== TAB 4: মূল্যায়নকৃত শিক্ষার্থীর তালিকা (আলাদা ট্যাব) ==================== -->
+    <!-- ==================== TAB 4: মূল্যায়নকৃত শিক্ষার্থীর তালিকা ==================== -->
     <section id="tab-students" class="hidden space-y-4">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -323,7 +327,7 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 5: সেটিংস (আলাদা ট্যাব) ==================== -->
+    <!-- ==================== TAB 5: সেটিংস ==================== -->
     <section id="tab-settings" class="hidden space-y-4">
       <div class="bg-white rounded-2xl shadow-sm border border-brand-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -406,6 +410,10 @@
     function uid(p='id') { return p+'_'+Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4); }
     function escapeHtml(s) { return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
     function escapeAttr(s) { return escapeHtml(s); }
+
+    function isMcqSectionName(name) {
+      return /mcq|বহুনির্বাচনি|নৈর্ব্যক্তিক/i.test(String(name || ''));
+    }
 
     function loadApiKeys() {
       try {
@@ -578,6 +586,15 @@
       document.getElementById('exam-class').value=ex.className||'';
       document.getElementById('exam-date').value=ex.date||'';
       document.getElementById('exam-total-marks').value=ex.totalMarks||50;
+      const tWrap = document.getElementById('typos-container');
+      const tList = document.getElementById('typos-list');
+      if (ex.typosAndNotes?.length) {
+        tWrap.classList.remove('hidden');
+        tList.innerHTML = ex.typosAndNotes.map(n => `<li>${escapeHtml(n)}</li>`).join('');
+      } else {
+        tWrap.classList.add('hidden');
+        tList.innerHTML = '';
+      }
     }
     function onInstPresetChange() { const ex=getActiveExam(), p=DEFAULT_INST_PRESETS.find(x=>x.id===document.getElementById('inst-preset').value); if(p){ ex.instPresetId=p.id; ex.instName=p.name; ex.instSubtitle=p.subtitle; saveState(); } }
     function syncExamMeta() { const ex=getActiveExam(); ex.title=document.getElementById('exam-title').value; ex.subject=document.getElementById('exam-subject').value; ex.className=document.getElementById('exam-class').value; ex.date=document.getElementById('exam-date').value; ex.totalMarks=Number(document.getElementById('exam-total-marks').value)||0; saveState(); renderDistributionChart(); renderExamSelector(); }
@@ -585,11 +602,27 @@
     function renderDistributionChart() {
       const ex=getActiveExam(); const tbody=document.getElementById('distribution-chart-tbody'); if(!ex||!tbody) return;
       let sum=0;
-      const rows=(ex.sections||[]).map((s,i)=>{ const m=(Number(s.mustAnswer)||0)*(Number(s.marksPerQ)||0); sum+=m; return `<tr><td class="p-1.5 border"><input value="${escapeAttr(s.name)}" onchange="getActiveExam().sections[${i}].name=this.value;saveState();renderSectionsEditor();" class="w-full h-8 px-2 border rounded text-xs font-semibold" /></td><td class="p-1.5 border text-center font-bold">${toBn(s.questions?.length||0)}</td><td class="p-1.5 border text-center"><input type="number" min="0" value="${s.mustAnswer||0}" onchange="getActiveExam().sections[${i}].mustAnswer=Number(this.value);saveState();renderDistributionChart();" class="w-14 h-8 border rounded text-center font-bold text-xs" /></td><td class="p-1.5 border text-center"><input type="number" step="0.5" min="0" value="${s.marksPerQ||0}" onchange="getActiveExam().sections[${i}].marksPerQ=Number(this.value);saveState();renderDistributionChart();" class="w-14 h-8 border rounded text-center font-bold text-xs" /></td><td class="p-1.5 border text-center font-bold text-brand-800">${toBn(m)}</td></tr>`; }).join('');
+      // Ignore any duplicate MCQ section inside sections when computing chart
+      const nonMcqSections = (ex.sections||[]).filter(s => !isMcqSectionName(s.name));
+      const rows = nonMcqSections.map((s) => {
+        const realIdx = ex.sections.indexOf(s);
+        const m=(Number(s.mustAnswer)||0)*(Number(s.marksPerQ)||0); sum+=m;
+        return `<tr>
+          <td class="p-1.5 border"><input value="${escapeAttr(s.name)}" onchange="getActiveExam().sections[${realIdx}].name=this.value;saveState();renderSectionsEditor();" class="w-full h-8 px-2 border rounded text-xs font-semibold" /></td>
+          <td class="p-1.5 border text-center font-bold">${toBn(s.questions?.length||0)}</td>
+          <td class="p-1.5 border text-center"><input type="number" min="0" value="${s.mustAnswer||0}" onchange="getActiveExam().sections[${realIdx}].mustAnswer=Number(this.value);saveState();renderDistributionChart();" class="w-14 h-8 border rounded text-center font-bold text-xs" /></td>
+          <td class="p-1.5 border text-center"><input type="number" step="0.5" min="0" value="${s.marksPerQ||0}" onchange="getActiveExam().sections[${realIdx}].marksPerQ=Number(this.value);saveState();renderDistributionChart();" class="w-14 h-8 border rounded text-center font-bold text-xs" /></td>
+          <td class="p-1.5 border text-center font-bold text-brand-800">${toBn(m)}</td>
+        </tr>`;
+      }).join('');
       const mcqSum=(Number(ex.mcqMustAnswer)||0)*(Number(ex.mcqMarkEach)||1); sum+=mcqSum;
       tbody.innerHTML=rows+`<tr class="bg-slate-50"><td class="p-1.5 border font-semibold text-xs">খ বিভাগ — MCQ</td><td class="p-1.5 border text-center font-bold">${toBn(ex.mcqKey?.length||0)}</td><td class="p-1.5 border text-center"><input type="number" min="0" value="${ex.mcqMustAnswer||0}" onchange="getActiveExam().mcqMustAnswer=Number(this.value);saveState();renderDistributionChart();" class="w-14 h-8 border rounded text-center font-bold text-xs" /></td><td class="p-1.5 border text-center"><input type="number" step="0.5" min="0" value="${ex.mcqMarkEach||1}" onchange="getActiveExam().mcqMarkEach=Number(this.value);saveState();renderDistributionChart();" class="w-14 h-8 border rounded text-center font-bold text-xs" /></td><td class="p-1.5 border text-center font-bold text-brand-800">${toBn(mcqSum)}</td></tr>`;
       document.getElementById('computed-total-marks').textContent=toBn(sum);
       document.getElementById('target-total-marks-lbl').textContent=toBn(ex.totalMarks||0);
+      const badge = document.getElementById('dist-status-badge');
+      badge.className = (ex.totalMarks > 0 && sum === Number(ex.totalMarks))
+        ? 'px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-300'
+        : 'px-3 py-1 rounded-full bg-amber-50 text-amber-900 text-xs font-bold border border-amber-300';
     }
 
     function renderSectionsEditor() {
@@ -601,9 +634,9 @@
     function renderMcqEditor() {
       const ex=getActiveExam(); const grid=document.getElementById('mcq-editor-grid'); const list=ex?.mcqKey||[];
       document.getElementById('mcq-count').textContent=toBn(list.length);
-      grid.innerHTML=list.map((m,i)=>`<div class="flex items-center gap-1 bg-slate-50 border rounded p-1.5"><span class="text-xs font-bold w-6 text-center">${toBn(m.no)}.</span><select onchange="getActiveExam().mcqKey[${i}].correctOption=this.value;saveState();" class="h-8 px-1 border rounded bg-white text-xs font-bold">${['ক','খ','গ','ঘ'].map(o=>`<option value="${o}" ${m.correctOption===o?'selected':''}>${o}</option>`).join('')}</select><input value="${escapeAttr(m.answerText||'')}" onchange="getActiveExam().mcqKey[${i}].answerText=this.value;saveState();" class="flex-1 h-8 px-1.5 border rounded text-xs bg-white" /><button onclick="getActiveExam().mcqKey.splice(${i},1);saveState();renderMcqEditor();" class="text-red-500 text-xs font-bold px-1">✕</button></div>`).join('');
+      grid.innerHTML=list.map((m,i)=>`<div class="flex items-center gap-1 bg-slate-50 border rounded p-1.5"><span class="text-xs font-bold w-6 text-center">${toBn(m.no)}.</span><select onchange="getActiveExam().mcqKey[${i}].correctOption=this.value;saveState();" class="h-8 px-1 border rounded bg-white text-xs font-bold">${['ক','খ','গ','ঘ'].map(o=>`<option value="${o}" ${m.correctOption===o?'selected':''}>${o}</option>`).join('')}</select><input value="${escapeAttr(m.answerText||'')}" onchange="getActiveExam().mcqKey[${i}].answerText=this.value;saveState();" class="flex-1 h-8 px-1.5 border rounded text-xs bg-white" /><button onclick="getActiveExam().mcqKey.splice(${i},1);saveState();renderMcqEditor();renderDistributionChart();" class="text-red-500 text-xs font-bold px-1">✕</button></div>`).join('');
     }
-    function addMcqRow() { const ex=getActiveExam(); if(!ex.mcqKey) ex.mcqKey=[]; ex.mcqKey.push({no:ex.mcqKey.length+1,correctOption:'ক',answerText:''}); saveState(); renderMcqEditor(); }
+    function addMcqRow() { const ex=getActiveExam(); if(!ex.mcqKey) ex.mcqKey=[]; ex.mcqKey.push({no:ex.mcqKey.length+1,correctOption:'ক',answerText:''}); saveState(); renderMcqEditor(); renderDistributionChart(); }
     function saveActiveExam(n) { saveState(); if(n) showToast('✅ সেভ হয়েছে'); }
 
     async function compressImageFile(file, maxDim=1600, q=0.82) {
@@ -613,31 +646,56 @@
     function renderThumbs(t) { const list=t==='question'?questionImages:scriptImages; const el=document.getElementById(t==='question'?'q-thumbnails':'s-thumbnails'); el.innerHTML=list.map((img,i)=>`<div class="relative"><img src="${img.dataUrl}" class="w-full h-24 object-cover rounded-xl border" /><button onclick="${t==='question'?'questionImages':'scriptImages'}.splice(${i},1);renderThumbs('${t}');" class="absolute top-1 right-1 bg-red-600 text-white text-[10px] w-5 h-5 rounded-full font-bold">✕</button></div>`).join(''); if(t==='script') document.getElementById('btn-clear-scripts').classList.toggle('hidden',!list.length); }
     function clearScriptImages() { scriptImages=[]; renderThumbs('script'); }
 
+    // ==================== AI: SOLVE QUESTION PAPER (LOADING SPINNER + NO DUPLICATE MCQ) ====================
     async function solveQuestionWithAI() {
       const err=document.getElementById('q-error-box'); err.classList.add('hidden');
-      if(!questionImages.length){ err.textContent='প্রশ্নপত্রের ছবি দিন।'; err.classList.remove('hidden'); return; }
-      const btn=document.getElementById('btn-solve-question'); btn.disabled=true; const ex=getActiveExam();
+      const loadBox=document.getElementById('q-loading-box');
+      if(!questionImages.length){ err.textContent='অনুগ্রহ করে প্রথমে প্রশ্নপত্রের ছবি আপলোড করুন।'; err.classList.remove('hidden'); return; }
+      const btn=document.getElementById('btn-solve-question');
+      const origHtml=btn.innerHTML;
+      btn.disabled=true;
+      btn.innerHTML=`<span class="spinner"></span><span>প্রশ্ন পড়া ও সমাধান তৈরি হচ্ছে...</span>`;
+      loadBox.classList.remove('hidden');
+      const ex=getActiveExam();
       try {
-        const r=await callGeminiVision(`NCTB পাঠ্যক্রম অনুযায়ী প্রশ্নপত্র পড়ে নির্ভুল JSON দাও। পূর্ণমান: ${ex.totalMarks}। JSON: {"detectedTitle":"","detectedTotalMarks":${ex.totalMarks},"sections":[{"name":"","mustAnswer":3,"marksPerQ":10,"questions":[{"label":"","fullMarks":10,"modelAnswer":""}]}],"mcqKey":[{"no":1,"correctOption":"ক","answerText":""}]}`, questionImages, true);
-        if(r.detectedTitle) ex.title=r.detectedTitle; if(r.detectedTotalMarks) ex.totalMarks=Number(r.detectedTotalMarks)||ex.totalMarks;
-        ex.sections=r.sections||[]; ex.mcqKey=r.mcqKey||[]; ex.mcqMustAnswer=ex.mcqKey.length; saveState(); renderAll(); showToast('✅ প্রশ্ন সমাধান সম্পন্ন!');
-      } catch(e){ err.textContent=e.message; err.classList.remove('hidden'); } finally { btn.disabled=false; }
+        const prompt=`NCTB পাঠ্যক্রম অনুযায়ী প্রশ্নপত্র পড়ে নির্ভুল JSON দাও।
+কঠোর নিয়ম: MCQ / বহুনির্বাচনি প্রশ্নগুলো শুধুমাত্র "mcqKey"-তে রাখবে, "sections"-এর ভেতরে কখনোই আবার দেবে না।
+পূর্ণমান: ${ex.totalMarks}।
+JSON: {"detectedTitle":"","detectedTotalMarks":${ex.totalMarks},"typosAndNotes":[],"sections":[{"name":"","mustAnswer":3,"marksPerQ":10,"questions":[{"label":"","fullMarks":10,"modelAnswer":""}]}],"mcqKey":[{"no":1,"correctOption":"ক","answerText":""}]}`;
+        const r=await callGeminiVision(prompt, questionImages, true);
+        if(r.detectedTitle) ex.title=r.detectedTitle;
+        if(r.detectedTotalMarks) ex.totalMarks=Number(r.detectedTotalMarks)||ex.totalMarks;
+        ex.typosAndNotes=Array.isArray(r.typosAndNotes)?r.typosAndNotes:[];
+        ex.sections=(r.sections||[]).filter(s=>!isMcqSectionName(s.name));
+        ex.mcqKey=r.mcqKey||[];
+        ex.mcqMustAnswer=ex.mcqKey.length;
+        saveState(); renderAll(); showToast('✅ প্রশ্ন সমাধান ও মান বণ্টন তৈরি সম্পন্ন!');
+      } catch(e){ err.textContent=e.message; err.classList.remove('hidden'); }
+      finally { btn.disabled=false; btn.innerHTML=origHtml; loadBox.classList.add('hidden'); }
     }
 
     function renderGradeTabHeader() { const ex=getActiveExam(); if(ex) document.getElementById('grade-exam-badge').textContent=`${ex.subject} — ${ex.title} (${toBn(ex.totalMarks)})`; }
-    function setGradingMode(m) { currentGradingMode=m; }
+    function setGradingMode(m) {
+      currentGradingMode=m;
+      document.getElementById('mode-normal').className=m==='স্বাভাবিক'?'touch-btn rounded-lg text-xs sm:text-sm font-bold bg-white text-brand-800 shadow-sm':'touch-btn rounded-lg text-xs sm:text-sm font-bold text-slate-600';
+      document.getElementById('mode-lenient').className=m==='সহজ'?'touch-btn rounded-lg text-xs sm:text-sm font-bold bg-amber-500 text-white shadow-sm':'touch-btn rounded-lg text-xs sm:text-sm font-bold text-slate-600';
+    }
     async function gradeStudentScriptWithAI() {
       const err=document.getElementById('s-error-box'); err.classList.add('hidden');
       if(!scriptImages.length){ err.textContent='খাতার ছবি দিন।'; err.classList.remove('hidden'); return; }
-      const btn=document.getElementById('btn-grade-script'); const p=document.getElementById('grading-progress'); btn.disabled=true; p.classList.remove('hidden'); const ex=getActiveExam();
+      const btn=document.getElementById('btn-grade-script'); const p=document.getElementById('grading-progress');
+      const origHtml=btn.innerHTML;
+      btn.disabled=true; btn.innerHTML=`<span class="spinner"></span><span>মূল্যায়ন চলছে...</span>`; p.classList.remove('hidden');
+      const ex=getActiveExam();
       try {
         const r=await callGeminiVision(`খাতার সব পাতা (বাম ও ডান উভয় কলামের MCQ সহ) পড়ে মূল্যায়ন করো। পূর্ণমান: ${ex.totalMarks}। উত্তরপত্র: ${JSON.stringify({sections:ex.sections,mcqKey:ex.mcqKey})}। JSON: {"studentName":"","roll":"","totalObtained":0,"sectionBreakdown":[{"questionLabel":"","fullMarks":10,"obtainedMarks":7,"comment":""}],"mcqResults":[{"no":1,"studentAns":"ক"}]}`, scriptImages, true);
         const ev={ id:uid('eval'), studentName:document.getElementById('stu-name').value.trim()||r.studentName||'অজানা', roll:document.getElementById('stu-roll').value.trim()||r.roll||'—', className:ex.className, date:todayBn(), mode:currentGradingMode, totalObtained:Number(r.totalObtained)||0, totalFull:ex.totalMarks, sectionBreakdown:r.sectionBreakdown||[], mcqResults:r.mcqResults||[] };
         if(ex.mcqKey?.length){ const map={}; (ev.mcqResults||[]).forEach(m=>map[Number(m.no)]=(m.studentAns||'').trim()); ev.mcqResults=ex.mcqKey.map(k=>{ const s=map[Number(k.no)]||''; return {no:k.no,studentAns:s||'—',correctAns:k.correctOption,status:!s?'ফাঁকা':(s===k.correctOption?'সঠিক':'ভুল')}; }); }
         recalcEvalTotals(ex,ev); if(!ex.evaluations) ex.evaluations=[]; ex.evaluations.unshift(ev); appState.activeEvalId=ev.id; saveState(); switchTab('slip');
-      } catch(e){ err.textContent=e.message; err.classList.remove('hidden'); } finally { btn.disabled=false; p.classList.add('hidden'); }
+      } catch(e){ err.textContent=e.message; err.classList.remove('hidden'); }
+      finally { btn.disabled=false; btn.innerHTML=origHtml; p.classList.add('hidden'); }
     }
-    function recalcEvalTotals(ex,ev) { let obt=0, hasMcq=false; (ev.sectionBreakdown||[]).forEach(r=>{ obt+=Number(r.obtainedMarks)||0; if(`${r.questionLabel}`.toLowerCase().match(/mcq|বহুনির্বাচনি/)) hasMcq=true; }); if(!hasMcq && ev.mcqResults?.length) obt+=ev.mcqResults.filter(m=>m.status==='সঠিক').length*(ex.mcqMarkEach??1); ev.totalObtained=Math.round(obt*100)/100; ev.totalFull=Number(ex.totalMarks)||ev.totalFull||50; }
+    function recalcEvalTotals(ex,ev) { let obt=0, hasMcq=false; (ev.sectionBreakdown||[]).forEach(r=>{ obt+=Number(r.obtainedMarks)||0; if(isMcqSectionName(r.questionLabel)) hasMcq=true; }); if(!hasMcq && ev.mcqResults?.length) obt+=ev.mcqResults.filter(m=>m.status==='সঠিক').length*(ex.mcqMarkEach??1); ev.totalObtained=Math.round(obt*100)/100; ev.totalFull=Number(ex.totalMarks)||ev.totalFull||50; }
 
     function renderSlipTab() { const ex=getActiveExam(); const evals=ex?.evaluations||[]; const s1=document.getElementById('slip-student-select'), s2=document.getElementById('slip-student2-select'); if(!evals.length){ s1.innerHTML=`<option>নেই</option>`; document.getElementById('slip-render-area').innerHTML=`<div class="p-8 text-center text-sm text-slate-400">কোনো স্লিপ নেই।</div>`; return; } s1.innerHTML=evals.map(e=>`<option value="${e.id}" ${e.id===appState.activeEvalId?'selected':''}>${escapeHtml(e.studentName)} (${toBn(e.totalObtained)}/${toBn(ex.totalMarks)})</option>`).join(''); s2.innerHTML=evals.map(e=>`<option value="${e.id}">${escapeHtml(e.studentName)}</option>`).join(''); renderSlipArea(); }
     function onSelectSlipStudent(id) { appState.activeEvalId=id; saveState(); renderSlipArea(); }
