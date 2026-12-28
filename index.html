@@ -1,88 +1,1321 @@
-    // ==================== AI: SOLVE QUESTION PAPER (STRICT ACCURACY) ====================
-    async function solveQuestionWithAI() {
-      const errBox = document.getElementById('q-error-box');
-      errBox.classList.add('hidden');
-      if (!questionImages.length) {
-        errBox.textContent = 'অনুগ্রহ করে প্রথমে প্রশ্নপত্রের অন্তত ১টি ছবি আপলোড করুন।';
-        errBox.classList.remove('hidden');
-        return;
-      }
-      const btn = document.getElementById('btn-solve-question');
-      const origHtml = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = `<span class="spinner"></span><span>প্রশ্ন গভীরভাবে বিশ্লেষণ ও যাচাই হচ্ছে...</span>`;
-
-      const prompt = `তুমি বাংলাদেশের NCTB পাঠ্যক্রম (এসএসসি/দাখিল/মাধ্যমিক) সম্পর্কে অত্যন্ত অভিজ্ঞ ও নির্ভুল একজন প্রধান পরীক্ষক।
-তোমার কাজ হলো নিচের প্রশ্নপত্রের ছবিগুলো খুঁটিয়ে পড়া এবং সম্পূর্ণ নির্ভুল বাংলায় উত্তরপত্র ও মান বণ্টন তৈরি করা।
-
-কঠোর নির্ভুলতা নির্দেশনা (অবশ্যই মানতে হবে):
-১. কোনো অনুমান করবে না: ছবির কোনো শব্দ, সংখ্যা, সমীকরণ বা অপশন ঝাপসা/অস্পষ্ট/কাটা হলে কখনোই আন্দাজে লিখবে না। তার বদলে "typosAndNotes"-এ স্পষ্ট করে লিখবে ("X নং প্রশ্নের ছবি অস্পষ্ট, দয়া করে মূল প্রশ্ন দেখে নিন")।
-২. পাঠ্যবইয়ের তথ্য যাচাই: প্রতিটি MCQ এবং সৃজনশীলের জ্ঞানমূলক (ক) ও অনুধাবনমূলক (খ) উত্তর NCTB পাঠ্যবইয়ের মূল তথ্যের ভিত্তিতে ২ বার যাচাই করে নেবে।
-   - গল্প, কবিতা, উপন্যাস ও প্রবন্ধের নাম ও ধরন (কোনটি কবিতা, কোনটি গল্প) কখনোই গুলিয়ে ফেলবে না।
-   - সাল, তারিখ, চরিত্রের নাম, সংখ্যা এবং উদ্ধৃতি হুবহু নির্ভুল রাখবে।
-   - কোনো MCQ উত্তর নিয়ে সামান্যতম সন্দেহ থাকলে তার "note" ফিল্ডে লিখবে: "পাঠ্যবইয়ের মূল লাইন দেখে যাচাই করে নিন"।
-৩. গণিত ও বিজ্ঞান প্রশ্ন: সমাধানের প্রতিটি ধাপ ও চূড়ান্ত মান মনে মনে পুনঃহিসাব করে নেবে।
-৪. নম্বর বণ্টন ও ধরন:
-   - প্রতিটি প্রশ্নের "fullMarks" ও উপ-অংশের ("subParts") যোগফল যেন হুবহু মেলে।
-   - প্রশ্নের শিরোনামে যতগুলো প্রশ্ন থাকবে আর নির্দেশনায় যেকয়টির উত্তর দিতে বলা হবে ("mustAnswer"), সেগুলো আলাদাভাবে নির্ভুল লিখবে। কোনো অসামঞ্জস্য বা মুদ্রণত্রুটি থাকলে "typosAndNotes"-এ অবশ্যই জানাবে।
-   - সৃজনশীল হলে type: "CQ", বর্ণনামূলক হলে type: "DESCRIPTIVE", সংক্ষিপ্ত হলে type: "SHORT", গণিত হলে type: "MATH"।
-   - MCQ প্রশ্নগুলো শুধুমাত্র "mcqKey"-তে রাখবে, "sections"-এ কখনোই আবার দেবে না।
-৫. নির্ভুল বাংলা বানান: সম্পূর্ণ উত্তর প্রমিত বাংলা বানানে লিখবে।
-
-শুধুমাত্র নিচের JSON কাঠামোতে উত্তর দাও (বাইরে কোনো অতিরিক্ত কথা লিখবে না):
-{
-  "detectedTitle": "পরীক্ষার নাম",
-  "detectedSubject": "বিষয়ের নাম",
-  "detectedTotalMarks": 50,
-  "typosAndNotes": ["কোনো মুদ্রণত্রুটি, অস্পষ্ট অংশ বা নম্বর বণ্টনের অসামঞ্জস্য থাকলে এখানে স্পষ্টভাবে লিখো"],
-  "sections": [
-    {
-      "id": "sec_1",
-      "name": "ক বিভাগ — সৃজনশীল প্রশ্ন",
-      "mustAnswer": 3,
-      "marksPerQ": 10,
-      "questions": [
-        {
-          "id": "q1",
-          "label": "১নং (পাঠ/শিরোনাম)",
-          "type": "CQ",
-          "promptSummary": "সংক্ষিপ্ত বিষয়বস্তু",
-          "fullMarks": 10,
-          "modelAnswer": "মূল উত্তর সংক্ষেপে",
-          "subParts": [
-            { "label": "ক", "marks": 1, "answer": "নির্ভুল জ্ঞানমূলক উত্তর" },
-            { "label": "খ", "marks": 2, "answer": "নির্ভুল অনুধাবনমূলক উত্তর" },
-            { "label": "গ", "marks": 3, "answer": "প্রয়োগমূলক উত্তরের মূল পয়েন্ট" },
-            { "label": "ঘ", "marks": 4, "answer": "উচ্চতর দক্ষতার মূল পয়েন্ট" }
-          ]
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>খাতা মূল্যায়ন প্রো — AI প্রশ্ন সমাধান, খাতা মূল্যায়ন ও বার্ষিক সিলেবাস</title>
+  <!-- Google Fonts: Hind Siliguri & Noto Sans Bengali -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Hind Siliguri"', '"Noto Sans Bengali"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              200: '#99f6e4',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
         }
-      ]
+      }
+    }
+  </script>
+  <style id="dynamic-print-style">
+    @page { size: A5 portrait; margin: 6mm; }
+  </style>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+      background-color: #f4f6f9;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .touch-btn {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Printable Slip Styling */
+    .slip-sheet {
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+      margin: 0 auto;
+      position: relative;
+      overflow: hidden;
+    }
+    .slip-a5 {
+      width: 100%;
+      max-width: 148mm;
+      padding: 10px 12px;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .slip-a4 {
+      width: 100%;
+      max-width: 210mm;
+      padding: 16px 20px;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .slip-2up-wrap {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      max-width: 297mm;
+      margin: 0 auto;
+    }
+    @media (min-width: 900px) {
+      .slip-2up-wrap {
+        grid-template-columns: 1fr 1fr;
+        gap: 0;
+      }
+      .slip-2up-divider {
+        border-left: 1.5px dashed #64748b !important;
+        padding-left: 12px;
+      }
+    }
+    .slip-bw {
+      filter: grayscale(100%) contrast(115%);
+    }
+    .slip-bw .brand-bg {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border: 2px solid #000000 !important;
+    }
+    .slip-bw .score-badge {
+      background: #f1f5f9 !important;
+      color: #000000 !important;
+      border: 1.5px solid #000000 !important;
+    }
+    .slip-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .slip-table th, .slip-table td {
+      border: 1px solid #94a3b8;
+      padding: 4px 6px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .slip-table th {
+      background-color: #f0fdfa;
+      font-weight: 700;
+      color: #0f766e;
+    }
+    .slip-bw .slip-table th {
+      background-color: #e2e8f0 !important;
+      color: #000000 !important;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      main {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: none !important;
+      }
+      .slip-sheet {
+        box-shadow: none !important;
+        border: 1px solid #64748b !important;
+        border-radius: 0 !important;
+        max-width: none !important;
+        width: 100% !important;
+        page-break-inside: avoid;
+      }
+      .slip-2up-wrap {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8mm !important;
+        width: 100% !important;
+        max-width: none !important;
+      }
+      .slip-2up-divider {
+        border-left: 1.5px dashed #334155 !important;
+        padding-left: 6mm !important;
+      }
+      .page-break {
+        page-break-before: always;
+      }
+    }
+    .spinner {
+      border: 3px solid rgba(255,255,255,0.3);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+    }
+    .spinner-dark {
+      border: 3px solid rgba(15,118,110,0.2);
+      border-top-color: #0f766e;
+      border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .safe-pb { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
+    @media (min-width: 768px) { .safe-pb { padding-bottom: 2rem; } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Sticky Header -->
+  <header class="no-print sticky top-0 z-40 bg-brand-700 text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 text-lg font-bold">খ</div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold leading-tight truncate">খাতা মূল্যায়ন প্রো</h1>
+          <p id="header-active-exam" class="text-[11px] text-teal-100 truncate">লোড হচ্ছে...</p>
+        </div>
+      </div>
+      <!-- Desktop Nav Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-brand-800/60 p-1 rounded-xl">
+        <button onclick="switchTab('exam')" id="dtab-exam" class="px-2.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition">১. প্রশ্ন</button>
+        <button onclick="switchTab('grade')" id="dtab-grade" class="px-2.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition">২. মূল্যায়ন</button>
+        <button onclick="switchTab('slip')" id="dtab-slip" class="px-2.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition">৩. স্লিপ</button>
+        <button onclick="switchTab('syllabus')" id="dtab-syllabus" class="px-2.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition">৪. বার্ষিক সিলেবাস</button>
+        <button onclick="switchTab('settings')" id="dtab-settings" class="px-2.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition">৫. সেটিংস</button>
+      </nav>
+      <!-- API Status Pill -->
+      <button onclick="switchTab('settings')" id="api-status-pill" class="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-white/15 hover:bg-white/25 transition">
+        <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="api-status-text" class="hidden sm:inline">API সেটআপ</span>
+        <span class="sm:hidden">API</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 pt-4 safe-pb">
+
+    <!-- ==================== TAB 1: প্রশ্ন ও সমাধান ==================== -->
+    <section id="tab-exam" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex-1 min-w-[200px]">
+          <label class="block text-xs font-semibold text-slate-500 mb-1">সংরক্ষিত পরীক্ষা নির্বাচন করুন</label>
+          <select id="exam-selector" onchange="onSelectExam(this.value)" class="w-full h-11 px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold"></select>
+        </div>
+        <div class="flex items-center gap-2 pt-4 sm:pt-5">
+          <button onclick="createNewExam()" class="touch-btn px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold shadow-sm">+ নতুন পরীক্ষা</button>
+          <button onclick="confirmDeleteExam()" class="touch-btn px-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm font-semibold" title="মুছুন">🗑️</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <h2 class="text-base font-bold text-slate-800">🏫 প্রতিষ্ঠান ও পরীক্ষার তথ্য</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">প্রতিষ্ঠান নির্বাচন</label>
+            <select id="inst-preset" onchange="onInstPresetChange()" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm"></select>
+          </div>
+          <div id="custom-inst-name-wrap" class="hidden">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">প্রতিষ্ঠানের নাম</label>
+            <input id="custom-inst-name" type="text" oninput="syncExamMeta()" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div id="custom-inst-sub-wrap" class="hidden">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ঠিকানা / উপশিরোনাম</label>
+            <input id="custom-inst-sub" type="text" oninput="syncExamMeta()" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">পরীক্ষার নাম</label>
+            <input id="exam-title" type="text" oninput="syncExamMeta()" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">বিষয়</label>
+            <input id="exam-subject" type="text" oninput="syncExamMeta()" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">শ্রেণি / ব্যাচ</label>
+            <input id="exam-class" type="text" oninput="syncExamMeta()" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">তারিখ</label>
+            <input id="exam-date" type="text" oninput="syncExamMeta()" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">মোট পূর্ণমান (ফিক্সড)</label>
+            <input id="exam-total-marks" type="number" min="0" oninput="syncExamMeta()" class="w-full h-11 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/40 text-sm font-bold text-brand-800" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">📄 প্রশ্নপত্রের ছবি আপলোড</h2>
+            <p class="text-xs text-slate-500">১ বা একাধিক পেজের ছবি দিন</p>
+          </div>
+          <span id="q-img-stats" class="text-xs font-semibold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-full hidden"></span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="touch-btn cursor-pointer rounded-xl border-2 border-dashed border-brand-500 bg-brand-50 text-brand-800 font-semibold text-sm">
+            <span>📷 ক্যামেরা দিয়ে তুলুন</span>
+            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event, 'question')" />
+          </label>
+          <label class="touch-btn cursor-pointer rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-700 font-semibold text-sm">
+            <span>🖼️ গ্যালারি থেকে দিন</span>
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event, 'question')" />
+          </label>
+        </div>
+        <div id="q-thumbnails" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>
+        <div id="q-error-box" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm"></div>
+        <button id="btn-solve-question" onclick="solveQuestionWithAI()" class="w-full touch-btn rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-base shadow-sm">
+          <span>🤖 প্রশ্ন পড়ুন ও সমাধান তৈরি করুন</span>
+        </button>
+      </div>
+
+      <div id="typos-container" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1.5">
+        <h3 class="text-sm font-bold text-amber-900">⚠️ প্রশ্নপত্রের সম্ভাব্য মুদ্রণত্রুটি / নোট</h3>
+        <ul id="typos-list" class="list-disc list-inside text-xs sm:text-sm text-amber-900 space-y-1"></ul>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800">📊 মান বণ্টন চার্ট (এডিটযোগ্য)</h2>
+          <span id="dist-status-badge" class="px-3 py-1 rounded-full bg-brand-50 text-brand-800 text-xs font-bold border border-brand-200">হিসাবকৃত মোট: <span id="computed-total-marks">0</span> / <span id="target-total-marks-lbl">50</span></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm border-collapse min-w-[520px]">
+            <thead>
+              <tr class="bg-brand-50 text-brand-900">
+                <th class="p-2 border border-slate-200 text-left">বিভাগের নাম</th>
+                <th class="p-2 border border-slate-200 text-center w-20">মোট প্রশ্ন</th>
+                <th class="p-2 border border-slate-200 text-center w-24">উত্তর দিতে হবে</th>
+                <th class="p-2 border border-slate-200 text-center w-20">প্রতি মান</th>
+                <th class="p-2 border border-slate-200 text-center w-24">বিভাগীয় মোট</th>
+              </tr>
+            </thead>
+            <tbody id="distribution-chart-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800">📝 এডিটযোগ্য উত্তরপত্র ও প্রশ্নসমূহ</h2>
+          <button onclick="saveActiveExam(true)" class="touch-btn px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold">💾 সেভ</button>
+        </div>
+        <div id="sections-editor" class="space-y-3"></div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button onclick="addSectionPrompt()" class="touch-btn px-3 rounded-xl border border-brand-300 bg-brand-50 text-brand-800 text-xs sm:text-sm font-semibold">+ নতুন বিভাগ যোগ</button>
+          <button onclick="addMcqRow()" class="touch-btn px-3 rounded-xl border border-slate-300 bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold">+ MCQ যোগ করুন</button>
+        </div>
+        <div id="mcq-editor-wrap" class="border-t border-slate-200 pt-3 space-y-2">
+          <h3 class="text-sm font-bold text-slate-700">খ বিভাগ — MCQ উত্তরমালা (<span id="mcq-count">0</span>টি)</h3>
+          <div id="mcq-editor-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: খাতা মূল্যায়ন ==================== -->
+    <section id="tab-grade" class="hidden space-y-4">
+      <div class="bg-brand-50 border border-brand-200 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wide text-brand-700">সক্রিয় পরীক্ষা</span>
+          <h2 id="grade-exam-badge" class="text-sm sm:text-base font-bold text-brand-900">—</h2>
+        </div>
+        <button onclick="switchTab('exam')" class="text-xs font-semibold text-brand-700 underline">উত্তরপত্র দেখুন / বদলান</button>
+      </div>
+      <div id="grade-no-key-warn" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3 text-xs sm:text-sm text-amber-900">
+        ⚠️ আগে <strong>"১. প্রশ্ন"</strong> ট্যাবে প্রশ্ন আপলোড করে সমাধান তৈরি করুন।
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <h2 class="text-base font-bold text-slate-800">👨‍🎓 শিক্ষার্থীর তথ্য</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">শিক্ষার্থীর নাম</label>
+            <input id="stu-name" type="text" placeholder="ফাঁকা রাখলে খাতা থেকে পড়বে" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">রোল</label>
+            <input id="stu-roll" type="text" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">শাখা / শ্রেণি</label>
+            <input id="stu-class" type="text" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">তারিখ</label>
+            <input id="stu-date" type="text" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+          <button id="mode-normal" onclick="setGradingMode('স্বাভাবিক')" class="touch-btn rounded-lg text-xs sm:text-sm font-bold bg-white text-brand-800 shadow-sm">স্বাভাবিক মূল্যায়ন</button>
+          <button id="mode-lenient" onclick="setGradingMode('সহজ')" class="touch-btn rounded-lg text-xs sm:text-sm font-bold text-slate-600">সহজ মূল্যায়ন</button>
+        </div>
+        <p id="mode-desc" class="text-[11px] text-slate-500">বোর্ড মান — সঠিক তথ্য, মূল ভাব ও বানান বিবেচনা করে মূল্যায়ন।</p>
+        <textarea id="teacher-custom-note" rows="2" placeholder="শিক্ষকের বিশেষ নির্দেশনা (ঐচ্ছিক)" class="w-full p-3 rounded-xl border border-slate-300 text-sm"></textarea>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800">📸 শিক্ষার্থীর খাতার পাতাগুলো দিন</h2>
+          <div class="flex items-center gap-2">
+            <span id="s-img-stats" class="text-xs font-semibold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-full hidden"></span>
+            <button onclick="clearScriptImages()" id="btn-clear-scripts" class="hidden text-xs font-semibold text-red-600">সব মুছুন</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="touch-btn cursor-pointer rounded-xl border-2 border-dashed border-brand-500 bg-brand-50 text-brand-800 font-semibold text-sm">
+            <span>📷 ক্যামেরা দিয়ে তুলুন</span>
+            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event, 'script')" />
+          </label>
+          <label class="touch-btn cursor-pointer rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-700 font-semibold text-sm">
+            <span>🖼️ গ্যালারি থেকে দিন</span>
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event, 'script')" />
+          </label>
+        </div>
+        <div id="s-thumbnails" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>
+        <div id="s-error-box" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm"></div>
+        <div id="grading-progress" class="hidden p-4 rounded-xl bg-brand-50 border border-brand-200 flex items-center gap-3 text-brand-900">
+          <span class="spinner-dark"></span>
+          <p id="grading-step-text" class="text-sm font-bold">খাতা বিশ্লেষণ চলছে...</p>
+        </div>
+        <button id="btn-grade-script" onclick="gradeStudentScriptWithAI()" class="w-full touch-btn rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-base shadow-sm">
+          <span>✨ খাতা মূল্যায়ন করুন</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: স্লিপ ও প্রিন্ট ==================== -->
+    <section id="tab-slip" class="hidden space-y-4">
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">শিক্ষার্থী (প্রধান স্লিপ)</label>
+            <select id="slip-student-select" onchange="onSelectSlipStudent(this.value)" class="w-full h-11 px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">প্রিন্ট সাইজ ও লেআউট</label>
+            <select id="slip-layout-select" onchange="onSlipLayoutChange(this.value)" class="w-full h-11 px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold">
+              <option value="a5">A5 (অর্ধেক পেজ)</option>
+              <option value="a4">A4 (সম্পূর্ণ পেজ)</option>
+              <option value="a4-2up">A4-এ ২টি স্লিপ</option>
+            </select>
+          </div>
+          <div id="slip-student2-wrap" class="hidden">
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">২য় শিক্ষার্থী</label>
+            <select id="slip-student2-select" onchange="renderSlipArea()" class="w-full h-11 px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">রঙ</label>
+            <div class="flex gap-1.5">
+              <button id="btn-color-color" onclick="setPrintBW(false)" class="flex-1 h-11 rounded-xl border text-xs font-bold bg-brand-50 border-brand-500 text-brand-800">রঙিন</button>
+              <button id="btn-color-bw" onclick="setPrintBW(true)" class="flex-1 h-11 rounded-xl border text-xs font-bold bg-white border-slate-300 text-slate-600">সাদা-কালো</button>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button onclick="printWithPageSize('a5')" class="touch-btn px-4 rounded-xl bg-brand-700 text-white text-sm font-bold">🖨️ প্রিন্ট / PDF সেভ</button>
+          <button onclick="toggleSlipEditMode()" id="btn-toggle-edit" class="touch-btn px-4 rounded-xl border border-amber-400 bg-amber-50 text-amber-900 text-sm font-bold">✏️ দ্রুত এডিট করুন</button>
+          <button onclick="copyParentSummary()" class="touch-btn px-4 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">📋 অভিভাবকের জন্য কপি</button>
+          <label class="ml-auto flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+            <input type="checkbox" id="chk-hide-alerts" onchange="renderSlipArea()" class="w-4 h-4 accent-brand-700" />
+            <span>পুনঃযাচাই নোট লুকান</span>
+          </label>
+        </div>
+      </div>
+      <div id="slip-edit-panel" class="no-print hidden bg-white rounded-2xl shadow-sm border-2 border-amber-300 p-4 space-y-4"></div>
+      <div id="slip-render-area" class="pb-4"></div>
+    </section>
+
+    <!-- ==================== TAB 4: বার্ষিক সিলেবাস প্ল্যানার (২০২৭) ==================== -->
+    <section id="tab-syllabus" class="hidden space-y-4">
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">📅 বার্ষিক সিলেবাস ও লেকচার প্ল্যানার (২০২৭)</h2>
+            <p class="text-xs text-slate-500">৩টি সেমিস্টার পরীক্ষা (প্রতিটি ১২ কার্যকর দিন) + ৬টি ৫০ নম্বরের মডেল টেস্ট (প্রতিটি সর্বোচ্চ ৪ দিন) — ছুটির দিন বাদে সমঅনুপাতে বণ্টন</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-brand-50 border border-brand-200 text-brand-800 text-xs font-bold">মোট পরীক্ষা: ৬০ দিন</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">প্রতিষ্ঠান</label>
+            <input id="syl-inst" type="text" value="সাকসেস কিন্ডারগার্টেন এন্ড প্রি-ক্যাডেট স্কুল" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">শ্রেণি ও শাখা</label>
+            <input id="syl-class" type="text" placeholder="যেমন: নবম / এসএসসি ২০২৭" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">বিষয়</label>
+            <input id="syl-subject" type="text" placeholder="যেমন: গণিত / বাংলা ১ম পত্র" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">সপ্তাহে ক্লাস (কয় দিন)</label>
+            <select id="syl-days-per-week" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm">
+              <option value="6">৬ দিন (শনি–বৃহ)</option>
+              <option value="5">৫ দিন</option>
+              <option value="4">৪ দিন</option>
+              <option value="3">৩ দিন</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">মান বণ্টনের ধারণা (ঐচ্ছিক)</label>
+            <input id="syl-mark-dist" type="text" value="মডেল টেস্ট: ৫০ নম্বর (MCQ ১০, সংক্ষিপ্ত ১০, সৃজনশীল ৩০) | সেমিস্টার: ১০০ নম্বর" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">শিক্ষকের নাম</label>
+            <input id="syl-teacher" type="text" placeholder="শিক্ষকের নাম লিখুন" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <!-- Syllabus Input: Images OR Text -->
+        <div class="space-y-2 pt-1">
+          <label class="block text-xs font-semibold text-slate-600">পাঠ্যবইয়ের সূচিপত্র দিন (ছবি আপলোড করুন অথবা নিচে লিখে দিন)</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="touch-btn cursor-pointer rounded-xl border-2 border-dashed border-brand-500 bg-brand-50 text-brand-800 font-semibold text-xs sm:text-sm">
+              <span>📷 সূচিপত্রের ছবি তুলুন</span>
+              <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event, 'syllabus')" />
+            </label>
+            <label class="touch-btn cursor-pointer rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm">
+              <span>🖼️ গ্যালারি থেকে দিন</span>
+              <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event, 'syllabus')" />
+            </label>
+          </div>
+          <div id="syl-thumbnails" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>
+          <span id="syl-img-stats" class="text-xs font-semibold text-brand-700 hidden"></span>
+          <textarea id="syl-toc-text" rows="3" placeholder="অথবা এখানে অধ্যায়গুলোর নাম লাইন বাই লাইন লিখুন (যেমন:&#10;অধ্যায় ১: বাস্তব সংখ্যা&#10;অধ্যায় ২: সেট ও ফাংশন&#10;অধ্যায় ৩: বীজগাণিতিক রাশি (বড়))" class="w-full p-3 rounded-xl border border-slate-300 text-sm"></textarea>
+        </div>
+
+        <div id="syl-error-box" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm"></div>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-gen-syllabus" onclick="generateAnnualSyllabus()" class="flex-1 touch-btn px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm sm:text-base shadow-sm">
+            <span>🤖 ২০২৭ সালের পূর্ণাঙ্গ সিলেবাস তৈরি করুন</span>
+          </button>
+          <button onclick="printWithPageSize('a4')" class="touch-btn px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm">🖨️ A4 প্রিন্ট / PDF</button>
+        </div>
+      </div>
+
+      <!-- Printable Annual Syllabus Output -->
+      <div id="syllabus-render-area" class="space-y-4"></div>
+    </section>
+
+    <!-- ==================== TAB 5: ইতিহাস ও সেটিংস ==================== -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">📊 মূল্যায়নকৃত শিক্ষার্থীদের তালিকা</h2>
+            <p id="history-exam-label" class="text-xs text-slate-500">—</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="printSelectedTwo()" id="btn-print-2up-selected" class="hidden touch-btn px-3 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-semibold">✂ নির্বাচিত ২টি প্রিন্ট</button>
+            <button onclick="exportCSV()" class="touch-btn px-3 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold">📊 CSV এক্সপোর্ট</button>
+          </div>
+        </div>
+        <input id="history-search" type="text" oninput="renderHistoryTable()" placeholder="নাম বা রোল দিয়ে খুঁজুন..." class="w-full sm:max-w-xs h-10 px-3 rounded-xl border border-slate-300 text-sm" />
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border-collapse min-w-[540px]">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs">
+                <th class="p-2 border-b text-center w-10">২-আপ</th>
+                <th class="p-2 border-b text-left">রোল</th>
+                <th class="p-2 border-b text-left">শিক্ষার্থীর নাম</th>
+                <th class="p-2 border-b text-center">নম্বর</th>
+                <th class="p-2 border-b text-center">শতকরা</th>
+                <th class="p-2 border-b text-center">ধরন</th>
+                <th class="p-2 border-b text-center">তারিখ</th>
+                <th class="p-2 border-b text-right">অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800">🔑 Gemini API কনফিগারেশন</h2>
+          <span id="settings-api-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">যাচাই করা হয়নি</span>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Gemini API Key</label>
+            <div class="flex gap-2">
+              <input id="cfg-api-key" type="password" placeholder="AIzaSy..." class="flex-1 h-11 px-3 rounded-xl border border-slate-300 text-sm font-mono" />
+              <button onclick="toggleApiKeyVisibility()" class="touch-btn px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm">👁️</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">মডেল নির্বাচন করুন</label>
+              <select id="cfg-model-select" onchange="onModelSelectChange(this.value)" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm">
+                <option value="gemini-3.8-flash">gemini-3.8-flash (সর্বশেষ ও দ্রুত)</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">কাস্টম মডেলের নাম</label>
+              <input id="cfg-model-custom" type="text" placeholder="gemini-3.8-flash" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-mono" />
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveApiSettings()" class="touch-btn px-4 rounded-xl bg-brand-700 text-white text-sm font-bold">💾 সেটিংস সেভ</button>
+            <button onclick="loadLiveModels()" class="touch-btn px-4 rounded-xl border border-brand-400 bg-brand-50 text-brand-800 text-sm font-semibold">🔄 লাইভ মডেল তালিকা</button>
+            <button onclick="testApiConnection()" class="touch-btn px-4 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">🧪 কানেকশন টেস্ট</button>
+          </div>
+          <div id="api-test-result" class="hidden p-3 rounded-xl text-xs sm:text-sm"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <h2 class="text-base font-bold text-slate-800">🗂️ ডেমো ও ব্যাকআপ</h2>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="loadDemoData(true)" class="touch-btn px-4 rounded-xl bg-amber-600 text-white text-sm font-semibold">🎯 ডেমো ডেটা লোড</button>
+          <button onclick="exportBackupJSON()" class="touch-btn px-4 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">⬇️ ব্যাকআপ JSON</button>
+          <label class="touch-btn cursor-pointer px-4 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">
+            <span>⬆️ ইমপোর্ট JSON</span>
+            <input type="file" accept="application/json" class="hidden" onchange="importBackupJSON(event)" />
+          </label>
+          <button onclick="confirmWipeAll()" class="touch-btn px-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm font-semibold">🗑️ সব মুছুন</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 shadow-lg grid grid-cols-5 h-16" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+    <button onclick="switchTab('exam')" id="mtab-exam" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+      <span class="text-base">📄</span><span>প্রশ্ন</span>
+    </button>
+    <button onclick="switchTab('grade')" id="mtab-grade" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+      <span class="text-base">✨</span><span>মূল্যায়ন</span>
+    </button>
+    <button onclick="switchTab('slip')" id="mtab-slip" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+      <span class="text-base">🖨️</span><span>স্লিপ</span>
+    </button>
+    <button onclick="switchTab('syllabus')" id="mtab-syllabus" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+      <span class="text-base">📅</span><span>সিলেবাস</span>
+    </button>
+    <button onclick="switchTab('settings')" id="mtab-settings" class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+      <span class="text-base">⚙️</span><span>সেটিংস</span>
+    </button>
+  </nav>
+
+  <!-- Toast -->
+  <div id="toast" class="no-print fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-xl max-w-[92vw] text-center"></div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">নিশ্চিত করুন</h3>
+      <p id="confirm-msg" class="text-sm text-slate-600">আপনি কি নিশ্চিত?</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="touch-btn px-4 rounded-xl border border-slate-300 text-sm font-semibold">বাতিল</button>
+        <button id="confirm-ok-btn" class="touch-btn px-4 rounded-xl bg-red-600 text-white text-sm font-semibold">হ্যাঁ, মুছুন</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== GLOBAL CONSTANTS & STATE ====================
+    const defaultApiKey = "";
+    const STORAGE_KEY = 'khata_mullayon_pro_v1';
+    const API_KEY_LS = 'kp_api_key';
+    const MODEL_LS = 'kp_model';
+
+    const DEFAULT_INST_PRESETS = [
+      { id: 'success_academy', name: 'সাকসেস একাডেমি', subtitle: 'মিরেরচক, চরিতাবাড়ী, আদিতমারী, লালমনিরহাট | SSC/Dakhil Preparation 2027' },
+      { id: 'success_kg', name: 'সাকসেস কিন্ডারগার্টেন স্কুল', subtitle: 'স্থাপিত ২০১৫ | মিরেরচক, চরিতাবাড়ী, আদিতমারী, লালমনিরহাট' },
+      { id: 'custom', name: 'কাস্টম প্রতিষ্ঠান', subtitle: '' }
+    ];
+
+    // 2027 School Holiday Calendar (from Success Kindergarten form)
+    const HOLIDAYS_2027 = [
+      "৬ জানুয়ারি (বুধ): শবে মেরাজ", "২৪ জানুয়ারি (রবি): শবে বরাত", "১১ ফেব্রুয়ারি (বৃহ): সরস্বতী পূজা",
+      "২০ ফেব্রুয়ারি (শনি): মাঘী পূর্ণিমা", "২১ ফেব্রুয়ারি (রবি): শহীদ দিবস", "৬–১৩ মার্চ: ঈদুল ফিতর",
+      "২২ মার্চ (সোম): দোলযাত্রা", "২৬ মার্চ (শুক্র): স্বাধীনতা দিবস", "২৮ মার্চ (রবি): ইস্টার সানডে",
+      "৪ এপ্রিল (রবি): হরিচাঁদ ঠাকুরের আবির্ভাব", "১২–১৪ এপ্রিল: বৈসাবি, চৈত্রসংক্রান্তি ও পহেলা বৈশাখ",
+      "১ মে (শনি): মে দিবস", "১৬–২৩ মে: ঈদুল আজহা", "১৬ জুন (বুধ): আশুরা",
+      "১৮ জুলাই (রবি): আষাঢ়ী পূর্ণিমা", "২৮ জুলাই (বুধ): আষাঢ়ী চাঁর সেবা", "৫ আগস্ট (বৃহ): জুলাই গণঅভ্যুত্থান দিবস",
+      "১৫ আগস্ট (রবি): ঈদে মিলাদুন্নবী", "২৫ আগস্ট (বুধ): জন্মাষ্টমী", "১৩ সেপ্টেম্বর (সোম): ফাতেহা-ই-ইয়াজদাহম",
+      "১৫ সেপ্টেম্বর (বুধ): মধু পূর্ণিমা", "৩০ সেপ্টেম্বর (বৃহ): শুভ মহালয়া", "৭–১১ অক্টোবর: দুর্গাপূজা",
+      "১৪ অক্টোবর (বৃহ): লক্ষ্মীপূজা", "২৮ অক্টোবর (বৃহ): শ্যামাপূজা", "৭ নভেম্বর (রবি): জাতীয় বিপ্লব ও সংহতি দিবস",
+      "১৪–২৮ ডিসেম্বর: শীতকালীন অবকাশ, বিজয় দিবস ও বড়দিন"
+    ];
+
+    let appState = {
+      exams: [],
+      activeExamId: null,
+      activeEvalId: null,
+      bannerDismissed: false,
+      syllabusPlan: null
+    };
+
+    let questionImages = [];
+    let scriptImages = [];
+    let syllabusImages = [];
+    let currentGradingMode = 'স্বাভাবিক';
+    let slipEditMode = false;
+    let printBW = false;
+    let selectedFor2Up = [];
+
+    const bnDigits = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
+    function toBn(num) { return String(num ?? '').replace(/\d/g, d => bnDigits[d]); }
+    function todayBn() {
+      const d = new Date();
+      return `${toBn(String(d.getDate()).padStart(2,'0'))}-${toBn(String(d.getMonth()+1).padStart(2,'0'))}-${toBn(String(d.getFullYear()).slice(-2))}`;
+    }
+    function uid(prefix = 'id') { return prefix + '_' + Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4); }
+
+    function buildDemoData() {
+      return {
+        id: 'exam_demo_bn1',
+        instPresetId: 'success_academy',
+        instName: 'সাকসেস একাডেমি',
+        instSubtitle: 'মিরেরচক, চরিতাবাড়ী, আদিতমারী, লালমনিরহাট | SSC/Dakhil Preparation 2027',
+        title: 'মডেল টেস্ট - ২/১০',
+        subject: 'বাংলা ১ম পত্র',
+        className: 'এসএসসি / দাখিল ২০২৭',
+        date: '২৮-১২-২৬',
+        totalMarks: 50,
+        mcqMustAnswer: 10,
+        mcqMarkEach: 1,
+        typosAndNotes: [],
+        sections: [],
+        mcqKey: [],
+        evaluations: []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.exams) && parsed.exams.length > 0) {
+            appState = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      const demo = buildDemoData();
+      appState = { exams: [demo], activeExamId: demo.id, activeEvalId: null, bannerDismissed: false, syllabusPlan: null };
+      saveState();
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) { showToast('স্টোরেজ সেভ করতে সমস্যা হয়েছে', true); }
+    }
+    function getActiveExam() { return appState.exams.find(e => e.id === appState.activeExamId) || appState.exams[0] || null; }
+    function getActiveEval() {
+      const ex = getActiveExam();
+      if (!ex || !ex.evaluations || !ex.evaluations.length) return null;
+      return ex.evaluations.find(ev => ev.id === appState.activeEvalId) || ex.evaluations[0];
+    }
+
+    function init() {
+      loadState();
+      populateInstPresets();
+      document.getElementById('stu-date').value = todayBn();
+      const savedKey = localStorage.getItem(API_KEY_LS) || '';
+      const savedModel = localStorage.getItem(MODEL_LS) || 'gemini-3.8-flash';
+      document.getElementById('cfg-api-key').value = savedKey;
+      document.getElementById('cfg-model-custom').value = savedModel;
+      const sel = document.getElementById('cfg-model-select');
+      if ([...sel.options].some(o => o.value === savedModel)) sel.value = savedModel;
+      updateApiStatusUI();
+      renderAll();
+      if (appState.syllabusPlan) renderSyllabusPlan(appState.syllabusPlan);
+      switchTab('exam');
+    }
+
+    function populateInstPresets() {
+      document.getElementById('inst-preset').innerHTML = DEFAULT_INST_PRESETS.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    }
+
+    function switchTab(tab) {
+      ['exam', 'grade', 'slip', 'syllabus', 'settings'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const dt = document.getElementById('dtab-' + t);
+        if (dt) dt.className = t === tab ? 'px-2.5 py-1.5 rounded-lg text-xs lg:text-sm font-bold bg-white text-brand-800 shadow-sm transition' : 'px-2.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium text-teal-100 hover:bg-white/10 transition';
+        const mt = document.getElementById('mtab-' + t);
+        if (mt) mt.className = t === tab ? 'flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-brand-700 bg-brand-50' : 'flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500';
+      });
+      if (tab === 'slip') renderSlipTab();
+      if (tab === 'settings') renderHistoryTable();
+      if (tab === 'grade') renderGradeTabHeader();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function printWithPageSize(size) {
+      const styleEl = document.getElementById('dynamic-print-style');
+      if (size === 'a4') styleEl.textContent = '@page { size: A4 portrait; margin: 10mm; }';
+      else if (size === 'a4-2up') styleEl.textContent = '@page { size: A4 landscape; margin: 6mm; }';
+      else styleEl.textContent = '@page { size: A5 portrait; margin: 5mm; }';
+      window.print();
+    }
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `no-print fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xl max-w-[92vw] text-center ${isError ? 'bg-red-700 text-white' : 'bg-slate-900 text-white'}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(title, msg, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      confirmCallback = onOk;
+      document.getElementById('confirm-ok-btn').onclick = () => { const fn = confirmCallback; closeConfirmModal(); if (fn) fn(); };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+    function closeConfirmModal() { document.getElementById('confirm-modal').classList.add('hidden'); confirmCallback = null; }
+
+    function renderAll() {
+      renderExamSelector();
+      loadActiveExamIntoForm();
+      renderDistributionChart();
+      renderSectionsEditor();
+      renderMcqEditor();
+      renderGradeTabHeader();
+      renderSlipTab();
+      renderHistoryTable();
+    }
+
+    // ==================== TAB 1 FUNCTIONS ====================
+    function renderExamSelector() {
+      const sel = document.getElementById('exam-selector');
+      sel.innerHTML = appState.exams.map(ex => `<option value="${ex.id}" ${ex.id === appState.activeExamId ? 'selected' : ''}>${escapeHtml(ex.title)} — ${escapeHtml(ex.subject)} (${toBn(ex.totalMarks)})</option>`).join('');
+      const active = getActiveExam();
+      document.getElementById('header-active-exam').textContent = active ? `${active.subject} | ${active.title}` : 'কোনো পরীক্ষা নেই';
+    }
+    function onSelectExam(id) {
+      appState.activeExamId = id;
+      const ex = getActiveExam();
+      appState.activeEvalId = ex?.evaluations?.[0]?.id || null;
+      selectedFor2Up = [];
+      saveState(); renderAll();
+    }
+    function createNewExam() {
+      const newEx = { id: uid('exam'), instPresetId: 'success_academy', instName: 'সাকসেস একাডেমি', instSubtitle: 'মিরেরচক, চরিতাবাড়ী, আদিতমারী, লালমনিরহাট | SSC/Dakhil Preparation 2027', title: 'নতুন পরীক্ষা', subject: 'বাংলা ১ম পত্র', className: 'এসএসসি ২০২৭', date: todayBn(), totalMarks: 50, mcqMustAnswer: 10, mcqMarkEach: 1, typosAndNotes: [], sections: [], mcqKey: [], evaluations: [] };
+      appState.exams.unshift(newEx); appState.activeExamId = newEx.id; appState.activeEvalId = null; questionImages = []; renderThumbnails('question'); saveState(); renderAll();
+    }
+    function confirmDeleteExam() {
+      const ex = getActiveExam(); if (!ex || appState.exams.length <= 1) return;
+      openConfirmModal('পরীক্ষা মুছবেন?', `"${ex.title}" মুছে যাবে।`, () => {
+        appState.exams = appState.exams.filter(e => e.id !== ex.id);
+        appState.activeExamId = appState.exams[0].id;
+        saveState(); renderAll();
+      });
+    }
+    function loadActiveExamIntoForm() {
+      const ex = getActiveExam(); if (!ex) return;
+      document.getElementById('inst-preset').value = ex.instPresetId || 'success_academy';
+      const isCustom = ex.instPresetId === 'custom';
+      document.getElementById('custom-inst-name-wrap').classList.toggle('hidden', !isCustom);
+      document.getElementById('custom-inst-sub-wrap').classList.toggle('hidden', !isCustom);
+      document.getElementById('custom-inst-name').value = isCustom ? (ex.instName || '') : '';
+      document.getElementById('custom-inst-sub').value = isCustom ? (ex.instSubtitle || '') : '';
+      document.getElementById('exam-title').value = ex.title || '';
+      document.getElementById('exam-subject').value = ex.subject || '';
+      document.getElementById('exam-class').value = ex.className || '';
+      document.getElementById('exam-date').value = ex.date || '';
+      document.getElementById('exam-total-marks').value = ex.totalMarks ?? '';
+      const tWrap = document.getElementById('typos-container');
+      const tList = document.getElementById('typos-list');
+      if (ex.typosAndNotes?.length) { tWrap.classList.remove('hidden'); tList.innerHTML = ex.typosAndNotes.map(n => `<li>${escapeHtml(n)}</li>`).join(''); }
+      else { tWrap.classList.add('hidden'); tList.innerHTML = ''; }
+    }
+    function onInstPresetChange() {
+      const ex = getActiveExam(); if (!ex) return;
+      const presetId = document.getElementById('inst-preset').value;
+      ex.instPresetId = presetId;
+      const isCustom = presetId === 'custom';
+      document.getElementById('custom-inst-name-wrap').classList.toggle('hidden', !isCustom);
+      document.getElementById('custom-inst-sub-wrap').classList.toggle('hidden', !isCustom);
+      if (!isCustom) { const p = DEFAULT_INST_PRESETS.find(x => x.id === presetId); if (p) { ex.instName = p.name; ex.instSubtitle = p.subtitle; } }
+      saveState(); renderSlipArea();
+    }
+    function syncExamMeta() {
+      const ex = getActiveExam(); if (!ex) return;
+      if (ex.instPresetId === 'custom') { ex.instName = document.getElementById('custom-inst-name').value; ex.instSubtitle = document.getElementById('custom-inst-sub').value; }
+      ex.title = document.getElementById('exam-title').value;
+      ex.subject = document.getElementById('exam-subject').value;
+      ex.className = document.getElementById('exam-class').value;
+      ex.date = document.getElementById('exam-date').value;
+      ex.totalMarks = Number(document.getElementById('exam-total-marks').value) || 0;
+      (ex.evaluations || []).forEach(ev => { if (ex.totalMarks > 0) ev.totalFull = ex.totalMarks; });
+      saveState(); computeExamTotal(); renderExamSelector(); renderGradeTabHeader();
+    }
+    function getSectionDefaults(sec) {
+      const totalQ = (sec.questions || []).length;
+      const mustAns = sec.mustAnswer !== undefined ? Number(sec.mustAnswer) : totalQ;
+      const marksEach = sec.marksPerQ !== undefined ? Number(sec.marksPerQ) : (totalQ > 0 ? Number(sec.questions[0].fullMarks) || 0 : 0);
+      return { totalQ, mustAns, marksEach };
+    }
+    function computeExamTotal() {
+      const ex = getActiveExam(); if (!ex) return 0;
+      let sum = 0;
+      (ex.sections || []).forEach(sec => { const { mustAns, marksEach } = getSectionDefaults(sec); sum += mustAns * marksEach; });
+      const mcqLen = (ex.mcqKey || []).length;
+      sum += (ex.mcqMustAnswer !== undefined ? Number(ex.mcqMustAnswer) : mcqLen) * (ex.mcqMarkEach !== undefined ? Number(ex.mcqMarkEach) : 1);
+      const target = Number(ex.totalMarks) || 0;
+      const compEl = document.getElementById('computed-total-marks');
+      const targEl = document.getElementById('target-total-marks-lbl');
+      const badgeEl = document.getElementById('dist-status-badge');
+      if (compEl) compEl.textContent = toBn(sum);
+      if (targEl) targEl.textContent = toBn(target);
+      if (badgeEl) badgeEl.className = (target > 0 && sum === target) ? 'px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-300' : 'px-3 py-1 rounded-full bg-amber-50 text-amber-900 text-xs font-bold border border-amber-300';
+      return sum;
+    }
+    function renderDistributionChart() {
+      const ex = getActiveExam(); const tbody = document.getElementById('distribution-chart-tbody'); if (!ex || !tbody) return;
+      const secRows = (ex.sections || []).map((sec, sIdx) => {
+        const { totalQ, mustAns, marksEach } = getSectionDefaults(sec);
+        return `<tr><td class="p-1.5 border border-slate-200"><input type="text" value="${escapeAttr(sec.name)}" onchange="updateSectionName(${sIdx},this.value)" class="w-full h-8 px-2 rounded border border-slate-300 text-xs font-semibold" /></td><td class="p-1.5 border border-slate-200 text-center font-bold">${toBn(totalQ)}</td><td class="p-1.5 border border-slate-200 text-center"><input type="number" min="0" value="${mustAns}" onchange="updateSectionDist(${sIdx},'mustAnswer',Number(this.value))" class="w-16 h-8 px-1 rounded border border-brand-400 text-xs font-bold text-center" /></td><td class="p-1.5 border border-slate-200 text-center"><input type="number" step="0.5" min="0" value="${marksEach}" onchange="updateSectionDist(${sIdx},'marksPerQ',Number(this.value))" class="w-16 h-8 px-1 rounded border border-slate-300 text-xs font-bold text-center" /></td><td class="p-1.5 border border-slate-200 text-center font-bold">${toBn(mustAns*marksEach)}</td></tr>`;
+      }).join('');
+      const mcqLen = (ex.mcqKey || []).length;
+      const mcqMust = ex.mcqMustAnswer !== undefined ? Number(ex.mcqMustAnswer) : mcqLen;
+      const mcqEach = ex.mcqMarkEach !== undefined ? Number(ex.mcqMarkEach) : 1;
+      const mcqRow = mcqLen > 0 ? `<tr class="bg-slate-50/70"><td class="p-1.5 border border-slate-200 font-semibold text-xs">খ বিভাগ — MCQ</td><td class="p-1.5 border border-slate-200 text-center font-bold">${toBn(mcqLen)}</td><td class="p-1.5 border border-slate-200 text-center"><input type="number" min="0" value="${mcqMust}" onchange="updateMcqDist('mcqMustAnswer',Number(this.value))" class="w-16 h-8 px-1 rounded border border-brand-400 text-xs font-bold text-center" /></td><td class="p-1.5 border border-slate-200 text-center"><input type="number" step="0.5" min="0" value="${mcqEach}" onchange="updateMcqDist('mcqMarkEach',Number(this.value))" class="w-16 h-8 px-1 rounded border border-slate-300 text-xs font-bold text-center" /></td><td class="p-1.5 border border-slate-200 text-center font-bold">${toBn(mcqMust*mcqEach)}</td></tr>` : '';
+      tbody.innerHTML = (secRows + mcqRow) || `<tr><td colspan="5" class="p-3 text-center text-xs text-slate-400 border border-slate-200">প্রশ্ন যোগ করলে মান বণ্টন চার্ট দেখাবে।</td></tr>`;
+      computeExamTotal();
+    }
+    function updateSectionDist(sIdx, f, v) { getActiveExam().sections[sIdx][f] = Math.max(0, v); saveState(); renderDistributionChart(); }
+    function updateMcqDist(f, v) { getActiveExam()[f] = Math.max(0, v); saveState(); renderDistributionChart(); }
+    function renderSectionsEditor() {
+      const ex = getActiveExam(); const wrap = document.getElementById('sections-editor');
+      if (!ex || !ex.sections?.length) { wrap.innerHTML = `<div class="p-4 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">এখনো কোনো প্রশ্ন যোগ করা হয়নি।</div>`; renderDistributionChart(); return; }
+      const sectionOptions = ex.sections.map((s, idx) => ({ idx, name: s.name }));
+      wrap.innerHTML = ex.sections.map((sec, sIdx) => `
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="bg-slate-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200">
+            <input type="text" value="${escapeAttr(sec.name)}" onchange="updateSectionName(${sIdx},this.value)" class="flex-1 bg-transparent font-bold text-sm text-slate-800" />
+            <div class="flex gap-1.5"><button onclick="addQuestionToSection(${sIdx})" class="px-2.5 py-1 rounded-lg bg-brand-100 text-brand-800 text-xs font-semibold">+ প্রশ্ন</button><button onclick="removeSection(${sIdx})" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-semibold">মুছুন</button></div>
+          </div>
+          <div class="p-3 space-y-2.5 bg-white">
+            ${(sec.questions || []).map((q, qIdx) => `
+              <details class="border border-slate-200 rounded-xl p-2.5 bg-slate-50/40">
+                <summary class="cursor-pointer flex items-center justify-between list-none"><span class="font-bold text-xs text-brand-900">▾ ${escapeHtml(q.label)} (${escapeHtml(q.type)})</span><span class="text-xs font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full">পূর্ণমান: ${toBn(q.fullMarks)}</span></summary>
+                <div class="mt-2 pt-2 border-t border-slate-200 space-y-2">
+                  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <input type="text" value="${escapeAttr(q.label)}" onchange="updateQuestionField(${sIdx},${qIdx},'label',this.value)" class="col-span-2 h-9 px-2 rounded-lg border text-xs bg-white" />
+                    <select onchange="moveQuestionToSection(${sIdx},${qIdx},Number(this.value))" class="h-9 px-2 rounded-lg border text-xs bg-white">${sectionOptions.map(so=>`<option value="${so.idx}" ${so.idx===sIdx?'selected':''}>${escapeHtml(so.name.split('—')[0].trim())}</option>`).join('')}</select>
+                    <select onchange="updateQuestionField(${sIdx},${qIdx},'type',this.value)" class="h-9 px-2 rounded-lg border text-xs bg-white"><option value="CQ" ${q.type==='CQ'?'selected':''}>CQ</option><option value="DESCRIPTIVE" ${q.type==='DESCRIPTIVE'?'selected':''}>বর্ণনামূলক</option><option value="SHORT" ${q.type==='SHORT'?'selected':''}>SHORT</option><option value="MATH" ${q.type==='MATH'?'selected':''}>MATH</option></select>
+                    <input type="number" step="0.5" value="${q.fullMarks}" onchange="updateQuestionField(${sIdx},${qIdx},'fullMarks',Number(this.value))" class="h-9 px-2 rounded-lg border text-xs font-bold text-brand-700 bg-white" />
+                  </div>
+                  <textarea rows="2" onchange="updateQuestionField(${sIdx},${qIdx},'modelAnswer',this.value)" class="w-full p-2 rounded-lg border text-xs bg-white">${escapeHtml(q.modelAnswer||'')}</textarea>
+                  ${(q.subParts||[]).map((sp, spIdx)=>`<div class="flex gap-1.5"><input type="text" value="${escapeAttr(sp.label)}" onchange="updateSubPart(${sIdx},${qIdx},${spIdx},'label',this.value)" class="w-12 h-8 px-1 rounded border text-xs font-bold text-center" /><input type="number" step="0.5" value="${sp.marks}" onchange="updateSubPart(${sIdx},${qIdx},${spIdx},'marks',Number(this.value))" class="w-14 h-8 px-1 rounded border text-xs font-bold text-center" /><input type="text" value="${escapeAttr(sp.answer||'')}" onchange="updateSubPart(${sIdx},${qIdx},${spIdx},'answer',this.value)" class="flex-1 h-8 px-2 rounded border text-xs" /><button onclick="removeSubPart(${sIdx},${qIdx},${spIdx})" class="text-red-500 text-xs font-bold px-1">✕</button></div>`).join('')}
+                  <div class="flex justify-between pt-1"><button onclick="addSubPart(${sIdx},${qIdx})" class="text-xs font-semibold text-brand-700">+ উপ-অংশ</button><button onclick="removeQuestion(${sIdx},${qIdx})" class="text-xs font-semibold text-red-600">প্রশ্ন মুছুন</button></div>
+                </div>
+              </details>`).join('')}
+          </div>
+        </div>`).join('');
+      renderDistributionChart();
+    }
+    function moveQuestionToSection(f, qIdx, t) { if (f===t) return; const ex=getActiveExam(); const [q]=ex.sections[f].questions.splice(qIdx,1); ex.sections[t].questions.push(q); saveState(); renderSectionsEditor(); }
+    function updateSectionName(sIdx, v) { getActiveExam().sections[sIdx].name = v; saveState(); renderSectionsEditor(); }
+    function addSectionPrompt() { getActiveExam().sections.push({ id: uid('sec'), name: 'নতুন বিভাগ — বর্ণনামূলক', mustAnswer: 1, marksPerQ: 10, questions: [{ id: uid('q'), label: '১নং প্রশ্ন', type: 'DESCRIPTIVE', fullMarks: 10, modelAnswer: '', subParts: [{ label: 'ক', marks: 3, answer: '' }, { label: 'খ', marks: 7, answer: '' }] }] }); saveState(); renderSectionsEditor(); }
+    function removeSection(sIdx) { getActiveExam().sections.splice(sIdx, 1); saveState(); renderSectionsEditor(); }
+    function addQuestionToSection(sIdx) { const s=getActiveExam().sections[sIdx]; s.questions.push({ id: uid('q'), label: `${toBn(s.questions.length+1)}নং প্রশ্ন`, type: 'CQ', fullMarks: s.marksPerQ||10, modelAnswer: '', subParts: [] }); saveState(); renderSectionsEditor(); }
+    function removeQuestion(sIdx, qIdx) { getActiveExam().sections[sIdx].questions.splice(qIdx, 1); saveState(); renderSectionsEditor(); }
+    function updateQuestionField(sIdx, qIdx, f, v) { getActiveExam().sections[sIdx].questions[qIdx][f] = v; saveState(); renderDistributionChart(); }
+    function addSubPart(sIdx, qIdx) { const q=getActiveExam().sections[sIdx].questions[qIdx]; if (!q.subParts) q.subParts=[]; q.subParts.push({ label: ['ক','খ','গ','ঘ'][q.subParts.length]||'•', marks: 1, answer: '' }); saveState(); renderSectionsEditor(); }
+    function updateSubPart(sIdx, qIdx, spIdx, f, v) { const q=getActiveExam().sections[sIdx].questions[qIdx]; q.subParts[spIdx][f]=v; if (f==='marks') { q.fullMarks=q.subParts.reduce((a,b)=>a+(Number(b.marks)||0),0); renderSectionsEditor(); } saveState(); renderDistributionChart(); }
+    function removeSubPart(sIdx, qIdx, spIdx) { getActiveExam().sections[sIdx].questions[qIdx].subParts.splice(spIdx, 1); saveState(); renderSectionsEditor(); }
+    function renderMcqEditor() {
+      const ex = getActiveExam(); const grid = document.getElementById('mcq-editor-grid'); const list = ex?.mcqKey || [];
+      document.getElementById('mcq-count').textContent = toBn(list.length);
+      grid.innerHTML = list.map((m, idx) => `<div class="flex items-center gap-1.5 bg-slate-50 border rounded-lg p-1.5"><span class="text-xs font-bold w-6 text-center">${toBn(m.no)}.</span><select onchange="updateMcq(${idx},'correctOption',this.value)" class="h-8 px-1 rounded border bg-white text-xs font-bold text-brand-700">${['ক','খ','গ','ঘ'].map(o=>`<option value="${o}" ${m.correctOption===o?'selected':''}>${o}</option>`).join('')}</select><input type="text" value="${escapeAttr(m.answerText||'')}" onchange="updateMcq(${idx},'answerText',this.value)" class="flex-1 h-8 px-1.5 rounded border text-xs bg-white" /><button onclick="removeMcq(${idx})" class="text-red-500 text-xs font-bold px-1">✕</button></div>`).join('');
+      renderDistributionChart();
+    }
+    function addMcqRow() { const ex=getActiveExam(); ex.mcqKey.push({ no: ex.mcqKey.length+1, correctOption: 'ক', answerText: '', note: '' }); saveState(); renderMcqEditor(); }
+    function updateMcq(idx, f, v) { getActiveExam().mcqKey[idx][f] = v; saveState(); }
+    function removeMcq(idx) { const ex=getActiveExam(); ex.mcqKey.splice(idx,1); ex.mcqKey.forEach((m,i)=>m.no=i+1); saveState(); renderMcqEditor(); }
+    function saveActiveExam(notify) { syncExamMeta(); saveState(); renderExamSelector(); if (notify) showToast('✅ সেভ হয়েছে'); }
+
+    // ==================== IMAGE COMPRESSION ====================
+    async function compressImageFile(file, maxDim = 1600, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader(); reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image(); img.onerror = reject;
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) { if (width > height) { height = Math.round(height*maxDim/width); width = maxDim; } else { width = Math.round(width*maxDim/height); height = maxDim; } }
+            const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+            const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,width,height); ctx.drawImage(img,0,0,width,height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const base64 = dataUrl.split(',')[1];
+            resolve({ id: uid('img'), dataUrl, base64, sizeKB: Math.round((base64.length*3/4)/1024) });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    async function handleImageUpload(event, target) {
+      const files = Array.from(event.target.files || []); event.target.value = ''; if (!files.length) return;
+      showToast(`${toBn(files.length)}টি ছবি কম্প্রেস হচ্ছে...`);
+      try {
+        for (const f of files) {
+          const c = await compressImageFile(f);
+          if (target === 'question') questionImages.push(c);
+          else if (target === 'script') scriptImages.push(c);
+          else if (target === 'syllabus') syllabusImages.push(c);
+        }
+        renderThumbnails(target); showToast('ছবি যুক্ত হয়েছে');
+      } catch (e) { showToast('ছবি প্রসেস করতে সমস্যা হয়েছে', true); }
+    }
+    function renderThumbnails(target) {
+      const list = target === 'question' ? questionImages : (target === 'script' ? scriptImages : syllabusImages);
+      const container = document.getElementById(target === 'question' ? 'q-thumbnails' : (target === 'script' ? 's-thumbnails' : 'syl-thumbnails'));
+      const stats = document.getElementById(target === 'question' ? 'q-img-stats' : (target === 'script' ? 's-img-stats' : 'syl-img-stats'));
+      if (target === 'script') document.getElementById('btn-clear-scripts').classList.toggle('hidden', !list.length);
+      if (!list.length) { container.innerHTML = ''; stats.classList.add('hidden'); return; }
+      stats.classList.remove('hidden');
+      stats.textContent = `${toBn(list.length)} পাতা`;
+      container.innerHTML = list.map((img, i) => `<div class="relative border rounded-xl overflow-hidden bg-slate-100"><img src="${img.dataUrl}" class="w-full h-24 object-cover" /><button onclick="removeImage('${target}',${i})" class="absolute top-1 right-1 bg-red-600 text-white text-[10px] w-5 h-5 rounded-full font-bold">✕</button></div>`).join('');
+    }
+    function removeImage(target, idx) {
+      if (target === 'question') questionImages.splice(idx, 1);
+      else if (target === 'script') scriptImages.splice(idx, 1);
+      else syllabusImages.splice(idx, 1);
+      renderThumbnails(target);
+    }
+    function clearScriptImages() { scriptImages = []; renderThumbnails('script'); }
+
+    // ==================== GEMINI API ====================
+    function getApiKey() { return (localStorage.getItem(API_KEY_LS) || defaultApiKey || '').trim(); }
+    function getActiveModel() { return (localStorage.getItem(MODEL_LS) || 'gemini-3.8-flash').trim(); }
+    function updateApiStatusUI() {
+      const key = getApiKey();
+      document.getElementById('api-status-dot').className = key ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+      document.getElementById('api-status-text').textContent = key ? 'API প্রস্তুত' : 'API সেটআপ';
+      document.getElementById('settings-api-badge').textContent = key ? 'সংরক্ষিত' : 'Key সেট করা হয়নি';
+    }
+    function extractJson(text) {
+      let cleaned = (text || '').trim();
+      const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fence) cleaned = fence[1].trim();
+      const a = cleaned.indexOf('{'), b = cleaned.lastIndexOf('}');
+      if (a !== -1 && b > a) cleaned = cleaned.slice(a, b + 1);
+      return JSON.parse(cleaned);
+    }
+    async function callGeminiVision(prompt, images, expectJson = true) {
+      const apiKey = getApiKey(); const model = getActiveModel();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const parts = [{ text: prompt }];
+      images.forEach(img => parts.push({ inlineData: { mimeType: 'image/jpeg', data: img.base64 } }));
+      const resp = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: expectJson ? { responseMimeType: 'application/json', temperature: 0, topP: 0.1 } : { temperature: 0, topP: 0.1 } })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(`API ত্রুটি (${resp.status}): ${data?.error?.message || ''}`);
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      return expectJson ? extractJson(text) : text;
+    }
+
+    // ==================== AI: SOLVE QUESTION PAPER ====================
+    async function solveQuestionWithAI() {
+      const errBox = document.getElementById('q-error-box'); errBox.classList.add('hidden');
+      if (!questionImages.length) { errBox.textContent = 'প্রশ্নপত্রের অন্তত ১টি ছবি দিন।'; errBox.classList.remove('hidden'); return; }
+      const btn = document.getElementById('btn-solve-question'); const orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spinner"></span><span>সমাধান তৈরি হচ্ছে...</span>`;
+      const prompt = `তুমি NCTB পাঠ্যক্রমের অভিজ্ঞ প্রধান পরীক্ষক। প্রশ্নপত্রের ছবিগুলো পড়ে নির্ভুল বাংলায় JSON দাও। অস্পষ্ট হলে অনুমান না করে typosAndNotes-এ লিখো।\nJSON: {"detectedTitle":"","detectedSubject":"","detectedTotalMarks":50,"typosAndNotes":[],"sections":[{"id":"sec_1","name":"","mustAnswer":3,"marksPerQ":10,"questions":[{"id":"q1","label":"","type":"CQ","promptSummary":"","fullMarks":10,"modelAnswer":"","subParts":[{"label":"ক","marks":1,"answer":""}]}]}],"mcqKey":[{"no":1,"correctOption":"ক","answerText":"","note":""}]}`;
+      try {
+        const r = await callGeminiVision(prompt, questionImages, true);
+        const ex = getActiveExam();
+        if (r.detectedTitle) ex.title = r.detectedTitle;
+        if (r.detectedSubject) ex.subject = r.detectedSubject;
+        if (r.detectedTotalMarks) ex.totalMarks = Number(r.detectedTotalMarks) || ex.totalMarks;
+        ex.typosAndNotes = r.typosAndNotes || []; ex.sections = r.sections || []; ex.mcqKey = r.mcqKey || [];
+        ex.mcqMustAnswer = ex.mcqKey.length; ex.mcqMarkEach = 1;
+        saveState(); renderAll(); showToast('✅ প্রশ্নপত্র সমাধান সম্পন্ন!');
+      } catch (e) { errBox.textContent = e.message; errBox.classList.remove('hidden'); }
+      finally { btn.disabled = false; btn.innerHTML = orig; }
+    }
+
+    // ==================== AI: GRADE STUDENT SCRIPT ====================
+    function renderGradeTabHeader() {
+      const ex = getActiveExam(); if (!ex) return;
+      document.getElementById('grade-exam-badge').textContent = `${ex.subject} — ${ex.title} (পূর্ণমান: ${toBn(ex.totalMarks)})`;
+      document.getElementById('grade-no-key-warn').classList.toggle('hidden', (ex.sections?.length > 0 || ex.mcqKey?.length > 0));
+    }
+    function setGradingMode(m) {
+      currentGradingMode = m;
+      document.getElementById('mode-normal').className = m==='স্বাভাবিক' ? 'touch-btn rounded-lg text-xs sm:text-sm font-bold bg-white text-brand-800 shadow-sm' : 'touch-btn rounded-lg text-xs sm:text-sm font-bold text-slate-600';
+      document.getElementById('mode-lenient').className = m==='সহজ' ? 'touch-btn rounded-lg text-xs sm:text-sm font-bold bg-amber-500 text-white shadow-sm' : 'touch-btn rounded-lg text-xs sm:text-sm font-bold text-slate-600';
+    }
+    async function gradeStudentScriptWithAI() {
+      const errBox = document.getElementById('s-error-box'); errBox.classList.add('hidden');
+      const ex = getActiveExam();
+      if (!scriptImages.length) { errBox.textContent = 'খাতার ছবি আপলোড করুন।'; errBox.classList.remove('hidden'); return; }
+      const btn = document.getElementById('btn-grade-script'); const prog = document.getElementById('grading-progress');
+      btn.disabled = true; prog.classList.remove('hidden');
+      const stuName = document.getElementById('stu-name').value.trim();
+      const stuRoll = document.getElementById('stu-roll').value.trim();
+      const stuDate = document.getElementById('stu-date').value.trim() || todayBn();
+      const prompt = `খাতার সব পাতা (বাম ও ডান উভয় কলামের MCQ সহ) পড়ে উত্তরপত্র অনুযায়ী মূল্যায়ন করো। মোট পূর্ণমান: ${ex.totalMarks}। মূল্যায়নের ধরন: ${currentGradingMode}।\nউত্তরপত্র: ${JSON.stringify({sections:ex.sections, mcqKey:ex.mcqKey})}\nJSON: {"studentName":"","roll":"","date":"${stuDate}","totalObtained":0,"totalFull":${ex.totalMarks},"sectionBreakdown":[{"partLabel":"","questionLabel":"","subScores":[{"subLabel":"ক","full":1,"obtained":1}],"fullMarks":10,"obtainedMarks":7,"comment":""}],"mcqResults":[{"no":1,"studentAns":"ক","correctAns":"ক","status":"সঠিক"}],"mistakes":[{"ref":"","text":""}],"spellingErrors":[{"wrong":"","correct":""}],"tips":[],"reviewAlerts":[]}`;
+      try {
+        const res = await callGeminiVision(prompt, scriptImages, true);
+        const ev = { id: uid('eval'), studentName: stuName || res.studentName || 'অজানা', roll: stuRoll || res.roll || '—', className: ex.className, date: res.date || stuDate, mode: currentGradingMode, totalObtained: Number(res.totalObtained)||0, totalFull: Number(ex.totalMarks)||50, sectionBreakdown: res.sectionBreakdown||[], mcqResults: res.mcqResults||[], mistakes: res.mistakes||[], spellingErrors: res.spellingErrors||[], tips: res.tips||[], reviewAlerts: res.reviewAlerts||[], teacherNote: '' };
+        if (ex.mcqKey?.length) {
+          const map = {}; (ev.mcqResults||[]).forEach(m => map[Number(m.no)] = (m.studentAns||'').trim());
+          ev.mcqResults = ex.mcqKey.map(k => { const s = map[Number(k.no)]||''; return { no: k.no, studentAns: s||'—', correctAns: k.correctOption, status: !s?'ফাঁকা':(s===k.correctOption?'সঠিক':'ভুল') }; });
+        }
+        recalcEvalTotals(ev);
+        if (!ex.evaluations) ex.evaluations = [];
+        ex.evaluations.unshift(ev); appState.activeEvalId = ev.id; saveState(); switchTab('slip');
+      } catch (e) { errBox.textContent = e.message; errBox.classList.remove('hidden'); }
+      finally { prog.classList.add('hidden'); btn.disabled = false; }
+    }
+    function recalcEvalTotals(ev) {
+      if (!ev) return; const ex = getActiveExam(); let obt = 0, hasMcq = false;
+      (ev.sectionBreakdown||[]).forEach(r => { obt += Number(r.obtainedMarks)||0; if (`${r.partLabel} ${r.questionLabel}`.toLowerCase().match(/mcq|বহুনির্বাচনি/)) hasMcq = true; });
+      if (!hasMcq && ev.mcqResults?.length) obt += ev.mcqResults.filter(m=>m.status==='সঠিক').length * (ex?.mcqMarkEach ?? 1);
+      ev.totalObtained = Math.round(obt*100)/100;
+      if (ex?.totalMarks > 0) ev.totalFull = Number(ex.totalMarks);
+    }
+
+    // ==================== TAB 3: SLIP ====================
+    function renderSlipTab() {
+      const ex = getActiveExam(); const evals = ex?.evaluations || [];
+      const sel1 = document.getElementById('slip-student-select'); const sel2 = document.getElementById('slip-student2-select');
+      if (!evals.length) { sel1.innerHTML = `<option>কোনো মূল্যায়ন নেই</option>`; document.getElementById('slip-render-area').innerHTML = `<div class="bg-white rounded-2xl border border-dashed p-8 text-center text-sm text-slate-500">এখনো কোনো খাতা মূল্যায়ন করা হয়নি।</div>`; return; }
+      if (!evals.some(e => e.id === appState.activeEvalId)) appState.activeEvalId = evals[0].id;
+      sel1.innerHTML = evals.map(e => `<option value="${e.id}" ${e.id===appState.activeEvalId?'selected':''}>${escapeHtml(e.studentName)} (রোল: ${escapeHtml(e.roll)})</option>`).join('');
+      sel2.innerHTML = evals.map(e => `<option value="${e.id}">${escapeHtml(e.studentName)}</option>`).join('');
+      renderSlipArea();
+    }
+    function onSelectSlipStudent(id) { appState.activeEvalId = id; saveState(); renderSlipArea(); }
+    function onSlipLayoutChange(l) { document.getElementById('slip-student2-wrap').classList.toggle('hidden', l!=='a4-2up'); renderSlipArea(); }
+    function setPrintBW(bw) { printBW = bw; renderSlipArea(); }
+    function buildSingleSlipHtml(ex, ev, cls) {
+      recalcEvalTotals(ev); const full = ex.totalMarks || ev.totalFull || 50; const pct = full > 0 ? Math.round(ev.totalObtained/full*100) : 0;
+      const rows = (ev.sectionBreakdown||[]).map(r=>`<tr><td class="text-left font-semibold">${escapeHtml(r.questionLabel||r.partLabel)}</td><td>${toBn(r.fullMarks)}</td><td class="font-bold">${toBn(r.obtainedMarks)}</td><td class="text-left text-[9.5px]">${escapeHtml(r.comment||'')}</td></tr>`).join('');
+      const mcq = ev.mcqResults?.length ? `<div class="mt-2 border rounded p-1.5 bg-slate-50 text-[10px]"><strong>MCQ (${toBn(ev.mcqResults.filter(m=>m.status==='সঠিক').length)}/${toBn(ev.mcqResults.length)}):</strong> ${ev.mcqResults.map(m=>`${toBn(m.no)}:${m.studentAns}${m.status==='সঠিক'?'✓':'✗('+m.correctAns+')'}`).join(' ')}</div>` : '';
+      return `<div class="slip-sheet ${cls} ${printBW?'slip-bw':''}"><div class="brand-bg bg-brand-700 text-white rounded-lg px-3 py-2 mb-2 text-center"><div class="font-bold text-sm">${escapeHtml(ex.instName)}</div><div class="text-[9.5px]">${escapeHtml(ex.instSubtitle||'')}</div><div class="text-[10.5px] font-semibold mt-0.5">${escapeHtml(ex.subject)} • ${escapeHtml(ex.title)}</div></div><div class="flex justify-between items-center border rounded p-1.5 mb-2 bg-slate-50 text-[10.5px]"><div><strong>নাম:</strong> ${escapeHtml(ev.studentName)} | <strong>রোল:</strong> ${escapeHtml(ev.roll)}<br><strong>তারিখ:</strong> ${escapeHtml(ev.date)}</div><div class="score-badge bg-brand-50 border border-brand-600 rounded px-2.5 py-1 text-center font-bold">${toBn(ev.totalObtained)} / ${toBn(full)} (${toBn(pct)}%)</div></div><table class="slip-table text-[10px]"><thead><tr><th class="text-left">প্রশ্ন</th><th>পূর্ণমান</th><th>প্রাপ্ত</th><th class="text-left">মন্তব্য</th></tr></thead><tbody>${rows}</tbody></table>${mcq}<div class="mt-4 pt-2 border-t border-dashed flex justify-between text-[9.5px]"><span>শিক্ষকের স্বাক্ষর: _______</span><span>অভিভাবকের স্বাক্ষর: _______</span></div></div>`;
+    }
+    function renderSlipArea() {
+      const ex = getActiveExam(); const ev = getActiveEval(); if (!ex || !ev) return;
+      const l = document.getElementById('slip-layout-select').value;
+      document.getElementById('slip-render-area').innerHTML = l==='a4-2up' ? `<div class="slip-2up-wrap"><div>${buildSingleSlipHtml(ex,ev,'slip-a5')}</div><div class="slip-2up-divider">${buildSingleSlipHtml(ex,ev,'slip-a5')}</div></div>` : buildSingleSlipHtml(ex, ev, l==='a4'?'slip-a4':'slip-a5');
+    }
+    function toggleSlipEditMode() { slipEditMode = !slipEditMode; document.getElementById('slip-edit-panel').classList.toggle('hidden', !slipEditMode); }
+    function copyParentSummary() { const ex=getActiveExam(), ev=getActiveEval(); if(!ex||!ev) return; navigator.clipboard?.writeText(`${ex.instName}\n${ev.studentName} (রোল: ${ev.roll}): ${toBn(ev.totalObtained)}/${toBn(ex.totalMarks)}`); showToast('📋 কপি হয়েছে'); }
+
+    // ==================== TAB 4: ANNUAL SYLLABUS PLANNER (2027) ====================
+    async function generateAnnualSyllabus() {
+      const errBox = document.getElementById('syl-error-box'); errBox.classList.add('hidden');
+      const tocText = document.getElementById('syl-toc-text').value.trim();
+      if (!syllabusImages.length && !tocText) {
+        errBox.textContent = 'অনুগ্রহ করে পাঠ্যবইয়ের সূচিপত্রের ছবি আপলোড করুন অথবা অধ্যায়ের নামগুলো লিখে দিন।';
+        errBox.classList.remove('hidden'); return;
+      }
+      const inst = document.getElementById('syl-inst').value.trim() || 'সাকসেস কিন্ডারগার্টেন এন্ড প্রি-ক্যাডেট স্কুল';
+      const cls = document.getElementById('syl-class').value.trim() || 'এসএসসি ২০২৭';
+      const subject = document.getElementById('syl-subject').value.trim() || 'বাংলা ১ম পত্র';
+      const teacher = document.getElementById('syl-teacher').value.trim() || '—';
+      const daysPerWeek = Number(document.getElementById('syl-days-per-week').value) || 6;
+      const markDist = document.getElementById('syl-mark-dist').value.trim();
+
+      const btn = document.getElementById('btn-gen-syllabus'); const orig = btn.innerHTML;
+      btn.disabled = true; btn.innerHTML = `<span class="spinner"></span><span>২০২৭ সালের পূর্ণাঙ্গ সিলেবাস তৈরি হচ্ছে...</span>`;
+
+      const prompt = `তুমি বাংলাদেশের একটি স্বনামধন্য স্কুলের অভিজ্ঞ শিক্ষাবিদ। ২০২৭ শিক্ষাবর্ষের জন্য "${subject}" (${cls}) বিষয়ের একটি পূর্ণাঙ্গ ও বাস্তবসম্মত বার্ষিক লেকচার ও পরীক্ষা পরিকল্পনা তৈরি করো।
+
+কঠোর কাঠামো (অবশ্যই মানতে হবে):
+১. মোট সেমিস্টার পরীক্ষা: ৩টি (১ম সেমিস্টার, ২য় সেমিস্টার, ৩য় সেমিস্টার/বার্ষিক)। প্রতিটি সেমিস্টার পরীক্ষা কার্যকর **১২ দিন**। (মোট ৩ × ১২ = ৩৬ দিন)।
+২. মডেল টেস্ট: প্রতিটি সেমিস্টারের মাঝে **২টি করে মোট ৬টি ৫০ নম্বরের মডেল টেস্ট**। প্রতিটি মডেল টেস্ট সর্বোচ্চ **৪টি কার্যকর দিন**। (মোট ৬ × ৪ = ২৪ দিন)।
+৩. ২০২৭ সালের ছুটির তালিকা ও শুক্রবার বাদ দাও: ${HOLIDAYS_2027.join(' | ')}।
+৪. সপ্তাহে ক্লাস: ${daysPerWeek} দিন।
+৫. মান বণ্টন: ${markDist}।
+৬. সমঅনুপাতিক বণ্টন: পুরো বইয়ের অধ্যায়গুলো (ছবি বা লেখা থেকে নিয়ে) ক্রমানুসারে ৩টি সেমিস্টারে এমনভাবে ভাগ করবে যেন প্রতিটি সেমিস্টারে **প্রায় সমান সংখ্যক লেকচার ও কার্যদিবস** থাকে। বড় বা কঠিন অধ্যায়ে বেশি লেকচার ও CT রাখো এবং প্রতি সেমিস্টারে প্রায় ১০% রিভিশন/বাফার দিন রাখো।
+সূচিপত্রের তালিকা (যদি থাকে):
+${tocText || 'ছবি থেকে সূচিপত্র পড়ে নাও'}
+
+শুধুমাত্র এই বাংলা JSON কাঠামোতে উত্তর দাও:
+{
+  "year": "২০২৭",
+  "institution": "${inst}",
+  "className": "${cls}",
+  "subject": "${subject}",
+  "teacher": "${teacher}",
+  "daysPerWeek": ${daysPerWeek},
+  "markDistribution": "${markDist}",
+  "exams": [
+    { "name": "মডেল টেস্ট ১.১ (৫০ নম্বর)", "startDate": "তারিখ", "endDate": "তারিখ", "workingDays": 4, "syllabusScope": "কোন অধ্যায়" },
+    { "name": "মডেল টেস্ট ১.২ (৫০ নম্বর)", "startDate": "তারিখ", "endDate": "তারিখ", "workingDays": 4, "syllabusScope": "কোন অধ্যায়" },
+    { "name": "১ম সেমিস্টার পরীক্ষা", "startDate": "তারিখ", "endDate": "তারিখ", "workingDays": 12, "syllabusScope": "১ম সেমিস্টারের সব অধ্যায়" }
+  ],
+  "semesters": [
+    {
+      "name": "১ম সেমিস্টার (জানুয়ারি–এপ্রিল)",
+      "workingDays": 65,
+      "lectures": 50,
+      "revisionDays": 7,
+      "ctCount": 8,
+      "chaptersSummary": "অধ্যায় ১, ২, ৩"
     }
   ],
-  "mcqKey": [
-    { "no": 1, "correctOption": "ক", "answerText": "সঠিক অপশনের মূল লেখা", "note": "" }
+  "chapters": [
+    { "no": 1, "name": "অধ্যায়ের নাম", "isHard": false, "semester": "১ম", "examSlot": "মডেল ১.১", "lectures": 8, "ct": 1, "note": "" }
   ]
 }`;
 
       try {
-        const result = await callGeminiVision(prompt, questionImages, true);
-        const ex = getActiveExam();
-        if (result.detectedTitle) ex.title = result.detectedTitle;
-        if (result.detectedSubject) ex.subject = result.detectedSubject;
-        if (result.detectedTotalMarks) ex.totalMarks = Number(result.detectedTotalMarks) || ex.totalMarks;
-        ex.typosAndNotes = Array.isArray(result.typosAndNotes) ? result.typosAndNotes : [];
-        ex.sections = Array.isArray(result.sections) ? result.sections : [];
-        ex.mcqKey = Array.isArray(result.mcqKey) ? result.mcqKey : [];
-        ex.mcqMustAnswer = ex.mcqKey.length;
-        ex.mcqMarkEach = 1;
+        const plan = await callGeminiVision(prompt, syllabusImages, true);
+        appState.syllabusPlan = plan;
         saveState();
-        renderAll();
-        showToast('✅ প্রশ্নপত্র সমাধান ও যাচাই সম্পন্ন! নিচে মান বণ্টন ও উত্তরমালা দেখে নিন।');
-      } catch (err) {
-        errBox.textContent = err.message;
+        renderSyllabusPlan(plan);
+        showToast('✅ ২০২৭ সালের বার্ষিক সিলেবাস তৈরি হয়েছে!');
+      } catch (e) {
+        errBox.textContent = e.message;
         errBox.classList.remove('hidden');
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = origHtml;
+        btn.disabled = false; btn.innerHTML = orig;
       }
     }
+
+    function renderSyllabusPlan(p) {
+      if (!p) return;
+      const area = document.getElementById('syllabus-render-area');
+      const examRows = (p.exams || []).map((e, i) => `
+        <tr>
+          <td>${toBn(i+1)}</td>
+          <td class="text-left font-bold">${escapeHtml(e.name)}</td>
+          <td>${escapeHtml(e.startDate || '—')}</td>
+          <td>${escapeHtml(e.endDate || '—')}</td>
+          <td class="font-bold text-brand-800">${toBn(e.workingDays)} দিন</td>
+          <td class="text-left text-[11px]">${escapeHtml(e.syllabusScope || '')}</td>
+        </tr>`).join('');
+
+      const semRows = (p.semesters || []).map(s => `
+        <tr>
+          <td class="text-left font-bold">${escapeHtml(s.name)}</td>
+          <td class="text-left text-[11px]">${escapeHtml(s.chaptersSummary || '')}</td>
+          <td class="font-bold">${toBn(s.workingDays)}</td>
+          <td class="font-bold text-emerald-700">${toBn(s.lectures)}</td>
+          <td>${toBn(s.revisionDays)}</td>
+          <td>${toBn(s.ctCount)}</td>
+        </tr>`).join('');
+
+      const chRows = (p.chapters || []).map(c => `
+        <tr>
+          <td>${toBn(c.no)}</td>
+          <td class="text-left font-semibold">${escapeHtml(c.name)}</td>
+          <td>${c.isHard ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">বড়/কঠিন</span>' : 'সাধারণ'}</td>
+          <td class="font-bold">${escapeHtml(c.semester)}</td>
+          <td>${escapeHtml(c.examSlot || '')}</td>
+          <td class="font-bold text-brand-800">${toBn(c.lectures)}</td>
+          <td>${toBn(c.ct)}</td>
+          <td class="text-left text-[10px]">${escapeHtml(c.note || '')}</td>
+        </tr>`).join('');
+
+      area.innerHTML = `
+        <div class="slip-sheet slip-a4 space-y-4">
+          <div class="brand-bg bg-brand-700 text-white rounded-lg px-4 py-3 text-center">
+            <div class="text-lg font-bold">${escapeHtml(p.institution || 'সাকসেস কিন্ডারগার্টেন এন্ড প্রি-ক্যাডেট স্কুল')}</div>
+            <div class="text-sm font-semibold mt-0.5">বার্ষিক লেকচার ও পরীক্ষা পরিকল্পনা — শিক্ষাবর্ষ ${escapeHtml(p.year || '২০২৭')}</div>
+            <div class="text-xs opacity-95 mt-1">শ্রেণি: ${escapeHtml(p.className)} &nbsp;|&nbsp; বিষয়: ${escapeHtml(p.subject)} &nbsp;|&nbsp; শিক্ষক: ${escapeHtml(p.teacher)} &nbsp;|&nbsp; সপ্তাহে ক্লাস: ${toBn(p.daysPerWeek)} দিন</div>
+            <div class="text-[11px] opacity-90 mt-0.5">${escapeHtml(p.markDistribution || '')}</div>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-bold text-brand-900 mb-1.5">[ক] ৩টি সেমিস্টার (১২ দিন) ও ৬টি ৫০ নম্বরের মডেল টেস্টের (৪ দিন) সময়সূচি</h3>
+            <table class="slip-table text-xs">
+              <thead><tr><th>নং</th><th class="text-left">পরীক্ষা</th><th>শুরুর তারিখ</th><th>শেষ তারিখ</th><th>কার্যদিবস</th><th class="text-left">সিলেবাস অংশ</th></tr></thead>
+              <tbody>${examRows}</tbody>
+            </table>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-bold text-brand-900 mb-1.5">[খ] সেমিস্টারভিত্তিক সমঅনুপাতিক লেকচার, রিভিশন ও CT বণ্টন</h3>
+            <table class="slip-table text-xs">
+              <thead><tr><th class="text-left">সেমিস্টার</th><th class="text-left">অন্তর্ভুক্ত অধ্যায়</th><th>কার্যদিবস</th><th>লেকচার</th><th>রিভিশন</th><th>CT</th></tr></thead>
+              <tbody>${semRows}</tbody>
+            </table>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-bold text-brand-900 mb-1.5">[গ] অধ্যায়ভিত্তিক বিস্তারিত লেকচার ছক</h3>
+            <table class="slip-table text-xs">
+              <thead><tr><th>নং</th><th class="text-left">অধ্যায়ের নাম</th><th>মান</th><th>সেমিস্টার</th><th>পরীক্ষা ধাপ</th><th>লেকচার</th><th>CT</th><th class="text-left">মন্তব্য</th></tr></thead>
+              <tbody>${chRows}</tbody>
+            </table>
+          </div>
+
+          <div class="pt-6 border-t border-dashed border-slate-400 flex justify-between text-xs font-semibold text-slate-700">
+            <div>শিক্ষকের স্বাক্ষর ও তারিখ</div>
+            <div>সহকারী প্রধানের স্বাক্ষর</div>
+            <div>পরিচালক / অধ্যক্ষের স্বাক্ষর</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== TAB 5: HISTORY & SETTINGS ====================
+    function renderHistoryTable() {
+      const ex = getActiveExam(); const tbody = document.getElementById('history-tbody');
+      document.getElementById('history-exam-label').textContent = ex ? `${ex.subject} — ${ex.title}` : '—';
+      const list = ex?.evaluations || [];
+      if (!list.length) { tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-xs text-slate-400">কোনো ফলাফল নেই।</td></tr>`; return; }
+      tbody.innerHTML = list.map(ev => {
+        recalcEvalTotals(ev); const pct = ex.totalMarks > 0 ? Math.round(ev.totalObtained/ex.totalMarks*100) : 0;
+        return `<tr><td class="p-2 text-center"><input type="checkbox" onchange="toggle2UpSelect('${ev.id}',this.checked)" /></td><td class="p-2 font-semibold">${escapeHtml(ev.roll)}</td><td class="p-2 font-bold">${escapeHtml(ev.studentName)}</td><td class="p-2 text-center font-bold text-brand-700">${toBn(ev.totalObtained)} / ${toBn(ex.totalMarks)}</td><td class="p-2 text-center">${toBn(pct)}%</td><td class="p-2 text-center">${escapeHtml(ev.mode)}</td><td class="p-2 text-center text-xs">${escapeHtml(ev.date)}</td><td class="p-2 text-right"><button onclick="openEvalSlip('${ev.id}')" class="px-2 py-1 rounded bg-brand-50 text-brand-800 text-xs font-semibold">দেখুন</button></td></tr>`;
+      }).join('');
+    }
+    function toggle2UpSelect(id, c) { if (c) { if (selectedFor2Up.length>=2) selectedFor2Up.shift(); selectedFor2Up.push(id); } else selectedFor2Up = selectedFor2Up.filter(x=>x!==id); document.getElementById('btn-print-2up-selected').classList.toggle('hidden', selectedFor2Up.length!==2); }
+    function printSelectedTwo() { appState.activeEvalId = selectedFor2Up[0]; switchTab('slip'); document.getElementById('slip-layout-select').value='a4-2up'; renderSlipArea(); }
+    function openEvalSlip(id) { appState.activeEvalId = id; saveState(); switchTab('slip'); }
+    function exportCSV() { const ex=getActiveExam(); if (!ex?.evaluations?.length) return; const csv='\uFEFFরোল,নাম,প্রাপ্ত,পূর্ণমান\n'+ex.evaluations.map(e=>`${e.roll},${e.studentName},${e.totalObtained},${ex.totalMarks}`).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); a.download=`${ex.title}.csv`; a.click(); }
+    function toggleApiKeyVisibility() { const i=document.getElementById('cfg-api-key'); i.type=i.type==='password'?'text':'password'; }
+    function onModelSelectChange(v) { document.getElementById('cfg-model-custom').value = v; }
+    function saveApiSettings() { localStorage.setItem(API_KEY_LS, document.getElementById('cfg-api-key').value.trim()); localStorage.setItem(MODEL_LS, document.getElementById('cfg-model-custom').value.trim()||'gemini-3.8-flash'); updateApiStatusUI(); showToast('✅ সেভ হয়েছে'); }
+    async function loadLiveModels() { showToast('মডেল তালিকা লোড হচ্ছে...'); }
+    async function testApiConnection() { saveApiSettings(); const b=document.getElementById('api-test-result'); b.className='p-3 rounded-xl bg-brand-50 text-xs'; b.textContent='যাচাই হচ্ছে...'; try { const o=await callGeminiVision('শুধু "সংযোগ সফল" লেখো।',[],false); b.className='p-3 rounded-xl bg-emerald-50 text-emerald-900 text-xs'; b.textContent=`✅ ${o}`; } catch(e) { b.className='p-3 rounded-xl bg-red-50 text-red-800 text-xs'; b.textContent=e.message; } }
+    function loadDemoData() { const d=buildDemoData(); appState={exams:[d],activeExamId:d.id,activeEvalId:null,bannerDismissed:false,syllabusPlan:null}; saveState(); renderAll(); showToast('ডেমো লোড হয়েছে'); }
+    function exportBackupJSON() { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(appState,null,2)],{type:'application/json'})); a.download='backup.json'; a.click(); }
+    function importBackupJSON(e) { const f=e.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ appState=JSON.parse(r.result); saveState(); renderAll(); if(appState.syllabusPlan) renderSyllabusPlan(appState.syllabusPlan); showToast('ইমপোর্ট হয়েছে'); }; r.readAsText(f); }
+    function confirmWipeAll() { openConfirmModal('সব মুছবেন?','সকল ডেটা মুছে যাবে।',()=>{ localStorage.removeItem(STORAGE_KEY); loadDemoData(); }); }
+    function escapeHtml(s) { return String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function escapeAttr(s) { return escapeHtml(s); }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
