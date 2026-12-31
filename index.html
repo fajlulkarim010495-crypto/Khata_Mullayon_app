@@ -100,11 +100,11 @@
   </style>
   <style id="dynamic-page-style">@page { size: A4 portrait; margin: 8mm; }</style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen pb-20 lg:pb-8">
+<body class="bg-slate-50 text-slate-900 min-h-screen pb-24">
 
   <!-- Sticky Top Header -->
   <header class="no-print sticky top-0 z-40 bg-emerald-700 text-white shadow-md">
-    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 pt-2.5 pb-2">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
@@ -123,16 +123,16 @@
         </div>
       </div>
 
-      <!-- Desktop Single-Row Horizontal Navigation (lg+) -->
-      <nav class="hidden lg:flex items-center gap-1 mt-2.5 pt-2 border-t border-white/15 overflow-x-auto no-scrollbar">
-        <button data-nav="dashboard" class="desk-nav-btn px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">ড্যাশবোর্ড</button>
-        <button data-nav="routine" class="desk-nav-btn px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">রুটিন</button>
-        <button data-nav="plan" class="desk-nav-btn px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">লেকচার প্ল্যান</button>
-        <button data-nav="holidays" class="desk-nav-btn px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">ছুটি ২০২৭</button>
-        <button data-nav="blank" class="desk-nav-btn px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">ব্লাঙ্ক ক্যালেন্ডার</button>
-        <button data-nav="questions" class="desk-nav-btn px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">প্রশ্ন প্রস্তুতি</button>
-        <button data-nav="ai" class="desk-nav-btn px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">স্ক্রিনশট AI</button>
-        <button data-nav="settings" class="desk-nav-btn px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">সেটিংস</button>
+      <!-- Sticky Horizontally Scrollable Pill Navigation (Safe on Mobile Gemini Preview!) -->
+      <nav class="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-white/15 overflow-x-auto no-scrollbar pb-0.5">
+        <button data-nav="dashboard" class="top-nav-btn px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap shrink-0">🏠 ড্যাশবোর্ড</button>
+        <button data-nav="routine" class="top-nav-btn px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap shrink-0">🕒 রুটিন</button>
+        <button data-nav="plan" class="top-nav-btn px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap shrink-0">📚 লেকচার প্ল্যান</button>
+        <button data-nav="ai" class="top-nav-btn px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap shrink-0">📷 স্ক্রিনশট AI</button>
+        <button data-nav="blank" class="top-nav-btn px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap shrink-0">📄 ব্লাঙ্ক</button>
+        <button data-nav="holidays" class="top-nav-btn px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap shrink-0">📅 ছুটি ২০২৭</button>
+        <button data-nav="questions" class="top-nav-btn px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap shrink-0">✅ প্রশ্ন প্রস্তুতি</button>
+        <button data-nav="settings" class="top-nav-btn px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap shrink-0">⚙️ সেটিংস</button>
       </nav>
     </div>
   </header>
@@ -141,78 +141,122 @@
   <main class="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
 
     <!-- =================================================================
-         TAB 1: ড্যাশবোর্ড (Today's Live Class & Lecture Command Center)
+         TAB 7: স্ক্রিনশট AI (Gemini Vision + Live Progress + Review Card)
          ================================================================= -->
-    <section id="tab-dashboard" class="tab-section print-active space-y-3">
-      <!-- Live Clock & Running Period Spotlight -->
-      <div class="no-print bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-900 text-white rounded-2xl p-4 shadow-sm">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <section id="tab-ai" class="tab-section hidden space-y-3">
+      <div class="bg-gradient-to-br from-indigo-700 to-emerald-800 text-white rounded-2xl p-4 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <div class="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/15 px-2.5 py-0.5 rounded-full mb-1.5">
-              <span class="live-dot"></span> লাইভ কমান্ড সেন্টার
+            <h2 class="text-base sm:text-lg font-bold">স্ক্রিনশট AI ও অফলাইন সিলেবাস পার্সার</h2>
+            <p class="text-xs text-indigo-100 mt-0.5">সূচিপত্র ও মানবণ্টনের সবগুলো ছবি একসাথে দিন—Gemini AI বিশ্লেষণ করে সম্পূর্ণ প্ল্যান সাজিয়ে দেবে</p>
+          </div>
+          <span id="ai-key-status-badge" class="text-[10.5px] font-bold bg-white/15 border border-white/25 px-2.5 py-1 rounded-full whitespace-nowrap">Canvas বিল্ট-ইন প্রক্সি</span>
+        </div>
+      </div>
+
+      <!-- Main Input Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">শ্রেণি নির্বাচন</label>
+            <select id="ai-cls-sel" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold bg-slate-50"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">সাবজেক্টের নাম</label>
+            <input id="ai-sub-name" type="text" placeholder="যেমন: বাংলা ১ম পত্র / গণিত" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-slate-50">
+          </div>
+        </div>
+
+        <!-- Inline Collapsible API Key Card -->
+        <details id="ai-key-details" class="border border-slate-200 rounded-xl bg-slate-50 overflow-hidden">
+          <summary class="px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer flex items-center justify-between select-none">
+            <span>🔑 API কী যোগ/যাচাই করুন (ঐচ্ছিক — Canvas Preview-এ ছাড়াই চলে)</span>
+            <span id="ai-inline-key-cnt" class="text-[10.5px] text-emerald-700"></span>
+          </summary>
+          <div class="px-3 pb-3 pt-1 border-t border-slate-200 space-y-2">
+            <p class="text-[11px] text-slate-600">Canvas Preview-এ কোনো API Key ছাড়াই স্বয়ংক্রিয়ভাবে চলবে। তবে GitHub Pages বা আলাদা ব্রাউজারে ব্যবহার করতে নিচে ব্যক্তিগত Gemini API Key যোগ করুন।</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="ai-k-lbl" type="text" placeholder="লেবেল (যেমন: Key-1)" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs bg-white">
+              <input id="ai-k-val" type="password" placeholder="AIzaSy..." class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs bg-white">
+              <button id="ai-k-add" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ API Key যোগ করুন</button>
             </div>
-            <h2 id="dash-live-date-line" class="text-base sm:text-lg font-bold"></h2>
-            <p id="dash-live-time-line" class="text-xs text-emerald-100 font-medium mt-0.5"></p>
+            <div id="ai-k-list" class="space-y-1.5"></div>
           </div>
-          <div id="dash-period-spotlight" class="bg-white/10 border border-white/20 rounded-xl px-3.5 py-2.5 sm:min-w-[260px]"></div>
+        </details>
+
+        <!-- Mode Switcher -->
+        <div class="flex gap-2">
+          <button id="ai-mode-img" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">স্ক্রিনশট (Gemini AI)</button>
+          <button id="ai-mode-txt" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">অফলাইন টেক্সট পেস্ট</button>
+        </div>
+
+        <!-- IMAGE UPLOAD MODE -->
+        <div id="ai-panel-img" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-dashed border-emerald-400 rounded-2xl p-3">
+            <div class="flex-1 min-w-[180px]">
+              <input id="ai-file-inp" type="file" accept="image/*" multiple class="block w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:bg-emerald-700 file:text-white file:font-bold file:cursor-pointer">
+              <p class="text-[10.5px] text-slate-500 mt-1">সূচিপত্রের সব পাতা ও মানবণ্টনের ছবি একসাথে নির্বাচন করুন (অটো অপটিমাইজড)।</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 cursor-pointer">
+                <input id="ai-append-chk" type="checkbox" checked class="accent-emerald-700"> আগের ছবির সাথে যোগ
+              </label>
+              <button id="ai-clear-imgs" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold hidden">সব মুছুন</button>
+            </div>
+          </div>
+
+          <div id="ai-img-meta" class="text-[11px] font-bold text-slate-600 hidden"></div>
+          <div id="ai-thumbs" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2"></div>
+
+          <button id="ai-run-img" type="button" class="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+            <span id="ai-run-spinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+            <span id="ai-run-btn-text">Gemini AI দিয়ে বিশ্লেষণ ও প্ল্যান তৈরি করুন</span>
+          </button>
+
+          <!-- Live 4-Step Progress Stepper -->
+          <div id="ai-progress-box" class="hidden border border-indigo-200 bg-indigo-50/60 rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-indigo-900">বিশ্লেষণ অগ্রগতি</span>
+              <span id="ai-elapsed-timer" class="text-[11px] font-bold bg-white border border-indigo-200 text-indigo-800 px-2 py-0.5 rounded-full">০ সেকেন্ড</span>
+            </div>
+            <div id="ai-steps-list" class="space-y-1.5 text-xs"></div>
+          </div>
+
+          <!-- Inline Diagnostic Error Box -->
+          <div id="ai-error-box" class="hidden border border-rose-300 bg-rose-50 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-start gap-2">
+              <span class="text-rose-700 font-bold text-sm">⚠️</span>
+              <div class="min-w-0 flex-1">
+                <h4 class="text-xs sm:text-sm font-bold text-rose-900" id="ai-err-title">বিশ্লেষণ সম্পন্ন করা যায়নি</h4>
+                <p class="text-xs text-rose-800 mt-1" id="ai-err-msg"></p>
+                <p class="text-[11px] text-rose-700 mt-1 font-semibold" id="ai-err-cause"></p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button id="ai-err-retry" type="button" class="px-3 py-1.5 rounded-xl bg-rose-700 text-white text-xs font-bold">↻ আবার চেষ্টা করুন</button>
+              <button id="ai-err-to-txt" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-800 text-xs font-bold">টেক্সট পেস্ট মোডে যান</button>
+              <button id="ai-err-add-key" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">🔑 API কী যোগ করুন</button>
+            </div>
+            <details class="bg-white/80 border border-rose-200 rounded-xl p-2">
+              <summary class="text-[11px] font-bold text-slate-700 cursor-pointer">Technical Log (বিস্তারিত লগ)</summary>
+              <pre id="ai-tech-log" class="text-[10px] text-slate-700 whitespace-pre-wrap break-words mt-1.5 max-h-40 overflow-y-auto font-mono"></pre>
+            </details>
+          </div>
+        </div>
+
+        <!-- OFFLINE SMART TEXT PASTE MODE -->
+        <div id="ai-panel-txt" class="hidden space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-[11px] text-slate-600">সেকশন হেডার (<strong>গদ্য:, কবিতা:, উপন্যাস:, নাটক:, ক বিভাগ:</strong>) বা তালিকা (<strong>১. নাম</strong>) অথবা পাইপ ফরম্যাট পেস্ট করুন।</p>
+            <button id="ai-load-sample-bn" type="button" class="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold">নমুনা: বাংলা ১ম পত্র লোড</button>
+          </div>
+          <textarea id="ai-paste-area" rows="8" placeholder="গদ্য:&#10;১. সুভা — রবীন্দ্রনাথ ঠাকুর&#10;২. বই পড়া — প্রমথ চৌধুরী&#10;&#10;কবিতা:&#10;১. বঙ্গবাণী — আবদুল হাকিম&#10;২. কপোতাক্ষ নদ — মাইকেল মধুসূদন দত্ত&#10;&#10;উপন্যাস:&#10;১. ১৯৭১ — হুমায়ূন আহমেদ&#10;&#10;নাটক:&#10;১. বহিপীর — সৈয়দ ওয়ালীউল্লাহ্" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs bg-slate-50"></textarea>
+          <button id="ai-run-txt" type="button" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">টেক্সট পার্স করে প্রিভিউ দেখুন</button>
         </div>
       </div>
 
-      <!-- Date Preview / Switcher Bar -->
-      <div class="no-print bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5">
-          <button id="dash-prev-day" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">‹ পূর্বের দিন</button>
-          <button id="dash-today-btn" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">আজ</button>
-          <button id="dash-next-day" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">পরের দিন ›</button>
-        </div>
-        <div class="flex items-center gap-2">
-          <input id="dash-date-picker" type="date" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-slate-50">
-        </div>
-      </div>
-
-      <!-- Outside-2027 or Closed Day Helper Banner -->
-      <div id="dash-helper-banner" class="hidden no-print"></div>
-
-      <!-- Day Status Card -->
-      <div id="dash-status-card" class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm"></div>
-
-      <!-- KPI Strip (4 compact cards) -->
-      <div id="dash-kpis" class="no-print grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
-
-      <!-- Filter Bar & Quick Action Buttons -->
-      <div class="no-print bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
-            <select id="dash-filter-class" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-slate-50"></select>
-            <label class="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl cursor-pointer">
-              <input id="dash-only-live" type="checkbox" class="accent-emerald-700"> শুধু চলমান পিরিয়ড
-            </label>
-            <label class="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl cursor-pointer">
-              <input id="dash-only-pending" type="checkbox" class="accent-emerald-700"> শুধু অসম্পন্ন
-            </label>
-            <label class="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl cursor-pointer">
-              <input id="dash-only-planned" type="checkbox" class="accent-emerald-700"> শুধু প্ল্যানসহ
-            </label>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button id="dash-print-btn" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">আজকের রুটিন প্রিন্ট</button>
-            <button id="dash-go-routine" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-bold">রুটিন সম্পাদনা</button>
-            <button id="dash-go-holidays" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">ছুটি সমন্বয়</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Class-wise Today's Live Schedule -->
-      <div class="print-area bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm">
-        <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
-          <div>
-            <h3 class="text-sm sm:text-base font-bold text-slate-900">শ্রেণিওয়ারি আজকের রানিং ক্লাস ও আলোচনা</h3>
-            <p id="dash-print-sub" class="text-[11px] text-slate-500 font-medium">সাকসেস কিন্ডারগার্টেন স্কুল • আদিতমারী, লালমনিরহাট</p>
-          </div>
-          <span id="dash-count-badge" class="no-print text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full"></span>
-        </div>
-        <div id="dash-schedule-list" class="space-y-2.5"></div>
-      </div>
+      <!-- Review & Confirm Card (Populated after AI or Smart Text Parse) -->
+      <div id="ai-review-card" class="hidden border-2 border-emerald-400 bg-emerald-50/40 rounded-2xl p-3.5 shadow-sm space-y-3"></div>
     </section>
 
     <!-- =================================================================
@@ -579,46 +623,6 @@
 
   </main>
 
-  <!-- Mobile Bottom Navigation (5 Tabs) -->
-  <nav class="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-5 shadow-lg">
-    <button data-nav="dashboard" class="mob-nav-btn flex flex-col items-center justify-center py-2 text-[10px] font-bold">
-      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-      ড্যাশবোর্ড
-    </button>
-    <button data-nav="routine" class="mob-nav-btn flex flex-col items-center justify-center py-2 text-[10px] font-bold">
-      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-      রুটিন
-    </button>
-    <button data-nav="plan" class="mob-nav-btn flex flex-col items-center justify-center py-2 text-[10px] font-bold">
-      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-      প্ল্যান
-    </button>
-    <button data-nav="holidays" class="mob-nav-btn flex flex-col items-center justify-center py-2 text-[10px] font-bold">
-      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-      ছুটি
-    </button>
-    <button id="mob-more-btn" class="flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-500">
-      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-      আরও
-    </button>
-  </nav>
-
-  <!-- Mobile "আরও" Bottom Sheet Drawer -->
-  <div id="mobile-drawer" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end lg:hidden">
-    <div class="w-full bg-white rounded-t-3xl p-4 space-y-2 shadow-2xl">
-      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-        <span class="text-sm font-bold text-slate-800">আরও অপশন</span>
-        <button id="mob-drawer-close" class="w-7 h-7 rounded-full bg-slate-100 text-xs font-bold">✕</button>
-      </div>
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <button data-nav="blank" class="drawer-nav-btn p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-left">📄 ব্লাঙ্ক ক্যালেন্ডার</button>
-        <button data-nav="questions" class="drawer-nav-btn p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-left">✅ প্রশ্ন প্রস্তুতি</button>
-        <button data-nav="ai" class="drawer-nav-btn p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-left">📷 স্ক্রিনশট AI</button>
-        <button data-nav="settings" class="drawer-nav-btn p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-left">⚙️ সেটিংস ও ব্যাকআপ</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Generic Modal -->
   <div id="modal-root" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3">
     <div id="modal-card" class="bg-white rounded-2xl p-4 w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl space-y-3"></div>
@@ -875,7 +879,11 @@
       planClassId: null,
       planSubId: null,
       planSubTab: 'summary',
-      aiFiles: []
+      aiFiles: [],
+      aiProcessingFiles: 0,
+      aiBusy: false,
+      aiDraft: null,
+      aiTechLogs: []
     };
 
     let sigTarget = { subId: null, key: null };
@@ -929,7 +937,9 @@
 
     function load() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY)
+          || localStorage.getItem('sks_planner_2027_v2')
+          || localStorage.getItem('sks_planner_2027_final_v1');
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.classes && parsed.holidays) {
@@ -940,6 +950,7 @@
             if (!state.routine) state.routine = {};
             if (!state.manualDashNotes) state.manualDashNotes = {};
             if (!state.principalRemarks) state.principalRemarks = {};
+            if (!Array.isArray(state.settings.apiKeys)) state.settings.apiKeys = [];
             ui.rtClassId = state.classes[11]?.id || state.classes[0]?.id;
             return;
           }
@@ -1124,16 +1135,12 @@
       const activeSec = document.getElementById(`tab-${tab}`);
       if (activeSec) { activeSec.classList.remove('hidden'); activeSec.classList.add('print-active'); }
 
-      document.querySelectorAll('.desk-nav-btn').forEach(b => {
+      document.querySelectorAll('.top-nav-btn').forEach(b => {
         const active = b.dataset.nav === tab;
-        b.className = `desk-nav-btn px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${active ? 'bg-white text-emerald-800 shadow-sm' : 'text-emerald-100 hover:bg-white/10'}`;
-      });
-      document.querySelectorAll('.mob-nav-btn').forEach(b => {
-        const active = b.dataset.nav === tab;
-        b.className = `mob-nav-btn flex flex-col items-center justify-center py-2 text-[10px] font-bold ${active ? 'text-emerald-700' : 'text-slate-500'}`;
+        b.className = `top-nav-btn px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap shrink-0 ${active ? 'bg-white text-emerald-800 shadow-sm' : 'text-emerald-100 hover:bg-white/10'}`;
+        if (active) b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       });
 
-      document.getElementById('mobile-drawer').classList.add('hidden');
       if (tab === 'dashboard') renderDashboard();
       if (tab === 'routine') renderRoutine();
       if (tab === 'plan') renderPlan();
@@ -1442,138 +1449,559 @@
     }
 
     /* =================================================================
-       3. লেকচার প্ল্যান (3-LEVEL DRILL-DOWN)
+       7. স্ক্রিনশট AI (ROCK-SOLID GEMINI VISION + REVIEW + OFFLINE PARSER)
        ================================================================= */
-    function renderPlan() {
-      document.getElementById('plan-l1').classList.toggle('hidden', ui.planLevel !== 1);
-      document.getElementById('plan-l2').classList.toggle('hidden', ui.planLevel !== 2);
-      document.getElementById('plan-l3').classList.toggle('hidden', ui.planLevel !== 3);
-      if (ui.planLevel === 1) {
-        document.getElementById('plan-l1-grid').innerHTML = state.classes.map(cls => {
-          const subs = state.subjects.filter(s => s.classId === cls.id);
-          let tot = 0, done = 0;
-          subs.forEach(s => { const sc = generateSubjectSchedule(s); tot += sc.total; done += sc.done; });
-          const pct = tot ? Math.round((done / tot) * 100) : 0;
-          return `<button data-cid="${cls.id}" class="plan-cls-card bg-white border border-slate-200 rounded-2xl p-3 text-left shadow-sm hover:border-emerald-400 transition">
-            <div class="flex justify-between text-[10.5px] font-bold"><span class="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">${toBn(subs.length)} বিষয়</span><span class="text-slate-500">${toBn(pct)}%</span></div>
-            <div class="text-sm font-bold mt-2">${esc(cls.name)}</div>
-            <div class="w-full h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden"><div class="h-full bg-emerald-700" style="width:${pct}%"></div></div>
-          </button>`;
-        }).join('');
-      } else if (ui.planLevel === 2) {
-        const cls = state.classes.find(c => c.id === ui.planClassId);
-        document.getElementById('plan-l2-bc').textContent = `সকল শ্রেণি › ${cls?.name}`;
-        document.getElementById('plan-l2-title').textContent = `${cls?.name} — সাবজেক্টসমূহ`;
-        const subs = state.subjects.filter(s => s.classId === ui.planClassId);
-        document.getElementById('plan-l2-grid').innerHTML = subs.map(s => {
-          const sc = generateSubjectSchedule(s);
-          return `<div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2">
-            <div class="flex justify-between items-start">
-              <div><h3 class="text-sm font-bold">${esc(s.name)}</h3><p class="text-[11px] text-slate-500">${toBn(s.chapters.length)} অধ্যায় • ৪ টার্ম • ৪ মডেল</p></div>
-              <button data-del-sub="${s.id}" class="btn-del-sub text-xs font-bold text-rose-600 bg-rose-50 px-2 py-1 rounded-lg">মুছুন</button>
-            </div>
-            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full bg-emerald-700" style="width:${sc.pct}%"></div></div>
-            <button data-open-sub="${s.id}" class="btn-open-sub w-full py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">প্ল্যান খুলুন (${toBn(sc.pct)}%)</button>
-          </div>`;
-        }).join('') || `<div class="col-span-full text-center text-xs text-slate-500 py-8">কোনো সাবজেক্ট নেই।</div>`;
+    function renderAI() {
+      const clsSel = document.getElementById('ai-cls-sel');
+      const prevCls = clsSel.value;
+      clsSel.innerHTML = state.classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+      if (prevCls && state.classes.some(c => c.id === prevCls)) clsSel.value = prevCls;
+      else if (state.classes.length) clsSel.value = state.classes[state.classes.length - 1].id;
+
+      // Key status badge & inline list
+      const kCount = (state.settings.apiKeys || []).length;
+      document.getElementById('ai-key-status-badge').textContent = kCount
+        ? `ব্যক্তিগত API Key (${toBn(kCount)}টি)`
+        : 'Canvas বিল্ট-ইন প্রক্সি';
+      document.getElementById('ai-inline-key-cnt').textContent = kCount ? `${toBn(kCount)}/১৫ যুক্ত` : '০/১৫';
+      document.getElementById('ai-k-list').innerHTML = (state.settings.apiKeys || []).map((k, i) => `
+        <div class="flex flex-wrap justify-between items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+          <span><strong>${esc(k.label)}</strong> — ••••${esc(String(k.key).slice(-4))}</span>
+          <div class="flex gap-1.5">
+            <button type="button" data-ki="${i}" class="ai-k-test px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold">টেস্ট</button>
+            <button type="button" data-ki="${i}" class="ai-k-del px-2 py-0.5 rounded bg-rose-50 text-rose-600 font-bold">মুছুন</button>
+          </div>
+        </div>`).join('');
+
+      // Thumbnails & size metadata
+      const totalKB = ui.aiFiles.reduce((a, f) => a + (f.kb || 0), 0);
+      const metaEl = document.getElementById('ai-img-meta');
+      const clrBtn = document.getElementById('ai-clear-imgs');
+      if (ui.aiFiles.length || ui.aiProcessingFiles > 0) {
+        metaEl.classList.remove('hidden');
+        clrBtn.classList.remove('hidden');
+        metaEl.textContent = ui.aiProcessingFiles > 0
+          ? `ছবি অপটিমাইজ হচ্ছে... (${toBn(ui.aiFiles.length)}টি সম্পন্ন, মোট ~${toBn(totalKB)} KB)`
+          : `মোট ${toBn(ui.aiFiles.length)}টি ছবি প্রস্তুত (মোট ~${toBn(totalKB)} KB)`;
       } else {
-        const sub = state.subjects.find(s => s.id === ui.planSubId);
-        const cls = state.classes.find(c => c.id === sub?.classId);
-        if (!sub || !cls) { ui.planLevel = 1; return renderPlan(); }
-        const sc = generateSubjectSchedule(sub);
-        document.getElementById('plan-l3-bc').textContent = `সকল শ্রেণি › ${cls.name} › ${sub.name}`;
-        document.getElementById('plan-l3-title').textContent = sub.name;
-        document.getElementById('plan-l3-prog-lbl').textContent = `সম্পন্ন: ${toBn(sc.done)}/${toBn(sc.total)}`;
-        document.getElementById('plan-l3-prog-pct').textContent = `${toBn(sc.pct)}%`;
-        document.getElementById('plan-l3-prog-bar').style.width = `${sc.pct}%`;
+        metaEl.classList.add('hidden');
+        clrBtn.classList.add('hidden');
+      }
 
-        document.querySelectorAll('.l3-st-btn').forEach(b => {
-          const active = b.dataset.st === ui.planSubTab;
-          b.className = `l3-st-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${active ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700'}`;
-        });
-        document.querySelectorAll('.l3-st-panel').forEach(p => p.classList.add('hidden'));
-        document.getElementById(`l3-st-${ui.planSubTab}`).classList.remove('hidden');
+      document.getElementById('ai-thumbs').innerHTML = ui.aiFiles.map((f, i) => `
+        <div class="relative group bg-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+          <img src="${f.previewUrl}" class="w-full aspect-[3/4] object-cover" alt="ছবি ${i + 1}">
+          <button type="button" data-idx="${i}" class="ai-rm-img absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] font-bold leading-none flex items-center justify-center shadow">×</button>
+          <div class="absolute bottom-0 inset-x-0 bg-black/65 text-white text-[9px] text-center py-0.5 px-1 truncate">${toBn(f.kb || 0)}KB • ${esc(f.dim || '')}</div>
+        </div>`).join('');
 
-        if (ui.planSubTab === 'summary') {
-          document.getElementById('l3-st-summary').innerHTML = `
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              ${[['মোট অধ্যায়', toBn(sub.chapters.length)], ['মোট লেকচার ও রিভিশন', toBn(sc.total)], ['৪ টার্ম (দিন)', '৫২ দিন'], ['৪ মডেল (দিন)', '১৬ দিন']].map(([l,v]) => `<div class="bg-white border border-slate-200 rounded-2xl p-3 text-center"><div class="text-[11px] text-slate-500 font-bold">${l}</div><div class="text-base font-bold mt-0.5">${v}</div></div>`).join('')}
-            </div>
-            <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm overflow-x-auto">
-              <table class="w-full min-w-[560px] border-collapse text-xs">
-                <thead><tr class="bg-slate-100"><th class="border border-slate-300 p-2">অধ্যায়</th><th class="border border-slate-300 p-2">বিভাগ</th><th class="border border-slate-300 p-2">টার্ম</th><th class="border border-slate-300 p-2">লেকচার</th><th class="border border-slate-300 p-2">প্রাথমিক ধারণা</th></tr></thead>
-                <tbody>${sub.chapters.map(c => `<tr><td class="border border-slate-300 p-2 font-bold">${toBn(c.num)}. ${esc(c.name)}</td><td class="border border-slate-300 p-2 text-center">${esc(sub.groups.find(g=>g.id===c.groupId)?.code||'')}</td><td class="border border-slate-300 p-2 text-center">টার্ম-${toBn(c.term)}</td><td class="border border-slate-300 p-2 text-center">${toBn(c.lectures)}</td><td class="border border-slate-300 p-2">${esc(c.concept||'')}</td></tr>`).join('')}</tbody>
-              </table>
-            </div>`;
-        } else if (ui.planSubTab === 'daily') {
-          const logs = sub.logs || {};
-          document.getElementById('l3-st-daily').innerHTML = sc.rows.map(r => {
-            const lg = logs[r.key] || {};
-            return `<div class="bg-white border ${lg.done?'border-emerald-300 bg-emerald-50/40':'border-slate-200'} rounded-2xl p-3 flex flex-col gap-2">
-              <div class="flex items-start gap-2.5">
-                <input type="checkbox" class="l3-d-chk mt-1 w-4 h-4 accent-emerald-700" data-k="${r.key}" ${lg.done?'checked':''}>
-                <div class="flex-1 min-w-0">
-                  <div class="flex flex-wrap justify-between gap-1 text-[10.5px] font-bold"><span class="text-slate-500">${fmtD(r.date)} (${BN_DS[r.date.getDay()]})</span><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${esc(r.badge)}</span></div>
-                  <div class="text-sm font-bold ${lg.done?'line-through text-slate-500':''}">${esc(r.title)}</div>
-                  <div class="text-xs text-slate-600">${esc(lg.topic || r.topic || '')}</div>
-                </div>
-                <button class="l3-sig-btn px-2.5 py-1 rounded-xl border border-slate-300 text-[11px] font-bold bg-white shrink-0" data-k="${r.key}">${lg.signature ? `<img src="${lg.signature}" class="h-5" alt="">` : (esc(lg.sigName) || 'স্বাক্ষর')}</button>
-              </div>
-            </div>`;
-          }).join('');
-        } else if (ui.planSubTab === 'chapters') {
-          document.getElementById('l3-st-chapters').innerHTML = `<div class="flex justify-end"><button id="l3-add-ch" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">+ নতুন অধ্যায়</button></div>` +
-            sub.chapters.map(c => `<div class="bg-white border border-slate-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
-              <div><div class="text-sm font-bold">${toBn(c.num)}. ${esc(c.name)}</div><div class="text-[11px] text-slate-500">টার্ম-${toBn(c.term)} • লেকচার ${toBn(c.lectures)}টি • CT ${toBn(c.ct||1)}টি</div></div>
-              <div class="flex gap-1.5"><button data-edch="${c.id}" class="l3-ed-ch px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold">✎ এডিট</button><button data-delch="${c.id}" class="l3-del-ch px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">✕</button></div>
-            </div>`).join('');
-          document.getElementById('l3-add-ch').onclick = () => openChapterModal(sub, null);
-        } else if (ui.planSubTab === 'exams') {
-          document.getElementById('l3-st-exams').innerHTML = `
-            <div class="flex justify-end"><button id="l3-auto-ex" class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">অটো সাজাও (সারা বছরে সমভাবে)</button></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${sc.windows.map(w => `<div class="bg-white border ${w.kind==='term'?'border-indigo-200':'border-amber-200'} rounded-2xl p-3">
-              <div class="flex justify-between text-xs font-bold"><span>${esc(w.title)}</span><span class="px-2 py-0.5 rounded-full ${w.kind==='term'?'bg-indigo-100 text-indigo-800':'bg-amber-100 text-amber-800'}">${w.kind==='term'?'১০০ নম্বর':'৫০ নম্বর'}</span></div>
-              <div class="text-[11px] text-slate-600 mt-1">${fmtS(parseDate(w.start))} – ${fmtS(parseDate(w.end))} (${toBn(w.total)} কার্যদিবস)</div>
-            </div>`).join('')}</div>`;
-          document.getElementById('l3-auto-ex').onclick = () => { autoArrangeExams(); renderPlan(); };
-        } else if (ui.planSubTab === 'print') {
-          document.getElementById('l3-st-print').innerHTML = `
-            <div class="no-print flex justify-end"><button onclick="window.print()" class="px-4 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">সাদা-কালো প্রিন্ট / PDF</button></div>
-            <div class="print-area bg-white border border-black p-4">
-              <div class="text-center border-b-2 border-black pb-2 mb-3">
-                <div class="text-base font-bold">${INST_NAME}</div>
-                <div class="text-xs">${INST_ADDR} • শিক্ষাবর্ষ ২০২৭ • শ্রেণি: ${esc(cls.name)} • বিষয়: ${esc(sub.name)}</div>
-              </div>
-              <table class="w-full border-collapse text-[11px]">
-                <thead><tr><th class="border border-black p-1">তারিখ</th><th class="border border-black p-1">ধরন</th><th class="border border-black p-1">অধ্যায় ও আলোচনা</th><th class="border border-black p-1">টিক</th><th class="border border-black p-1">স্বাক্ষর</th></tr></thead>
-                <tbody>${sc.rows.map(r => { const lg = sub.logs?.[r.key]||{}; return `<tr><td class="border border-black p-1 whitespace-nowrap">${fmtS(r.date)}</td><td class="border border-black p-1">${esc(r.badge)}</td><td class="border border-black p-1"><strong>${esc(r.title)}</strong></td><td class="border border-black p-1 text-center">${lg.done?'☑':'☐'}</td><td class="border border-black p-1 text-center">${lg.signature?`<img src="${lg.signature}" class="sig-img mx-auto" alt="">`:esc(lg.sigName||'')}</td></tr>`; }).join('')}</tbody>
-              </table>
-            </div>`;
+      renderAIDraftReview();
+    }
+
+    function compressImageForVision(file) {
+      return new Promise(resolve => {
+        const readRaw = () => {
+          const fr = new FileReader();
+          fr.onload = ev => {
+            const url = String(ev.target.result || '');
+            const comma = url.indexOf(',');
+            const b64 = comma >= 0 ? url.slice(comma + 1) : '';
+            const mimeMatch = url.match(/^data:([^;]+);base64,/i);
+            const mime = (mimeMatch && mimeMatch[1]) || file.type || 'image/jpeg';
+            resolve({
+              name: file.name || 'image.jpg',
+              mimeType: mime,
+              b64,
+              previewUrl: url,
+              kb: Math.max(1, Math.round((b64.length * 0.75) / 1024)),
+              dim: 'raw'
+            });
+          };
+          fr.onerror = () => resolve(null);
+          fr.readAsDataURL(file);
+        };
+
+        try {
+          const fr = new FileReader();
+          fr.onerror = readRaw;
+          fr.onload = ev => {
+            const dataUrl = String(ev.target.result || '');
+            const img = new Image();
+            img.onerror = readRaw;
+            img.onload = () => {
+              try {
+                const maxW = 1400, maxH = 2000;
+                let w = img.naturalWidth || img.width;
+                let h = img.naturalHeight || img.height;
+                if (!w || !h) return readRaw();
+                const ratio = Math.min(1, maxW / w, maxH / h);
+                const nw = Math.max(1, Math.round(w * ratio));
+                const nh = Math.max(1, Math.round(h * ratio));
+                const canvas = document.createElement('canvas');
+                canvas.width = nw;
+                canvas.height = nh;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return readRaw();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, nw, nh);
+                ctx.drawImage(img, 0, 0, nw, nh);
+                const outUrl = canvas.toDataURL('image/jpeg', 0.86);
+                if (!outUrl || outUrl.length < 100) return readRaw();
+                const b64 = outUrl.slice(outUrl.indexOf(',') + 1);
+                resolve({
+                  name: file.name || 'image.jpg',
+                  mimeType: 'image/jpeg',
+                  b64,
+                  previewUrl: outUrl,
+                  kb: Math.max(1, Math.round((b64.length * 0.75) / 1024)),
+                  dim: `${nw}×${nh}`
+                });
+              } catch (e) { readRaw(); }
+            };
+            img.src = dataUrl;
+          };
+          fr.readAsDataURL(file);
+        } catch (e) { readRaw(); }
+      });
+    }
+
+    function setAIStepper(steps) {
+      const box = document.getElementById('ai-progress-box');
+      box.classList.remove('hidden');
+      document.getElementById('ai-steps-list').innerHTML = steps.map(st => {
+        const icon = st.status === 'done' ? '✅' : (st.status === 'active' ? '⏳' : (st.status === 'err' ? '❌' : '⚪'));
+        const cls = st.status === 'done' ? 'text-emerald-800 font-bold' : (st.status === 'active' ? 'text-indigo-900 font-bold' : (st.status === 'err' ? 'text-rose-700 font-bold' : 'text-slate-500'));
+        return `<div class="flex items-start gap-2 ${cls}"><span>${icon}</span><span class="flex-1">${esc(st.text)}</span></div>`;
+      }).join('');
+    }
+
+    function extractBalancedJSON(rawText) {
+      if (!rawText) return null;
+      let cleaned = String(rawText).trim()
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      const tryParse = s => {
+        try { return JSON.parse(s); } catch (e) {
+          try { return JSON.parse(s.replace(/,\s*([}\]])/g, '$1')); } catch (e2) { return null; }
         }
+      };
+      let obj = tryParse(cleaned);
+      if (obj) return obj;
+
+      const start = cleaned.indexOf('{');
+      if (start < 0) return null;
+      let depth = 0, inStr = false, escaped = false;
+      for (let i = start; i < cleaned.length; i++) {
+        const ch = cleaned[i];
+        if (escaped) { escaped = false; continue; }
+        if (ch === '\\') { escaped = true; continue; }
+        if (ch === '"') { inStr = !inStr; continue; }
+        if (!inStr) {
+          if (ch === '{') depth++;
+          else if (ch === '}') {
+            depth--;
+            if (depth === 0) {
+              const slice = cleaned.slice(start, i + 1);
+              obj = tryParse(slice);
+              if (obj) return obj;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    async function discoverModelsForKey(apiKey) {
+      const defaults = ['gemini-2.5-flash', 'gemini-2.5-flash-preview-09-2025', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+      if (!apiKey) return ['gemini-2.5-flash-preview-09-2025', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 6000);
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (!res.ok) return defaults;
+        const data = await res.json();
+        const names = (data.models || [])
+          .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+          .map(m => String(m.name || '').replace(/^models\//, ''))
+          .filter(n => n.includes('gemini') && !n.includes('embedding') && !n.includes('tts') && !n.includes('imagen'));
+        const preferred = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+        const picked = preferred.filter(p => names.includes(p));
+        names.forEach(n => { if (!picked.includes(n) && picked.length < 6) picked.push(n); });
+        return picked.length ? picked : defaults;
+      } catch (e) {
+        return defaults;
       }
     }
 
-    function openChapterModal(sub, ch) {
-      const isNew = !ch;
-      const c = ch || { id: uid('ch'), num: sub.chapters.length + 1, name: '', groupId: sub.groups[0]?.id || 'g1', term: 1, lectures: 4, ct: 1, hasExam: true, concept: '' };
-      openModal(`<h3 class="text-sm font-bold">${isNew ? 'নতুন অধ্যায় যোগ' : 'অধ্যায় সম্পাদনা'}</h3>
-        <input id="mc-name" value="${esc(c.name)}" placeholder="অধ্যায়ের নাম" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
-        <div class="grid grid-cols-3 gap-2">
-          <div><label class="text-[10px] font-bold">টার্ম</label><select id="mc-term" class="w-full border border-slate-300 rounded-xl p-1.5 text-xs">${[1,2,3,4].map(t=>`<option value="${t}" ${+c.term===t?'selected':''}>${toBn(t)}</option>`).join('')}</select></div>
-          <div><label class="text-[10px] font-bold">লেকচার</label><input id="mc-lec" type="number" value="${c.lectures}" class="w-full border border-slate-300 rounded-xl p-1.5 text-xs"></div>
-          <div><label class="text-[10px] font-bold">CT</label><input id="mc-ct" type="number" value="${c.ct||1}" class="w-full border border-slate-300 rounded-xl p-1.5 text-xs"></div>
+    function normalizeAIDraft(parsed, fallbackSubName) {
+      const rawGroups = Array.isArray(parsed?.groups) && parsed.groups.length
+        ? parsed.groups
+        : [{ code: 'ক', name: 'গদ্য / প্রথম অংশ' }, { code: 'খ', name: 'কবিতা / দ্বিতীয় অংশ' }, { code: 'গ', name: 'সহপাঠ / তৃতীয় অংশ' }, { code: 'ঘ', name: 'পরিসংখ্যান / চতুর্থ অংশ' }];
+      const groups = rawGroups.map((g, idx) => ({
+        id: `g${idx + 1}`,
+        code: String(g.code || ['ক','খ','গ','ঘ'][idx] || 'ক').trim(),
+        name: String(g.name || g.title || `বিভাগ ${idx + 1}`).trim()
+      }));
+
+      const rawChapters = parsed?.chapters || parsed?.items || parsed?.syllabus || [];
+      const chapters = (Array.isArray(rawChapters) ? rawChapters : []).map((ch, idx) => {
+        const gCode = String(ch.groupCode || ch.group || ch.section || '').trim();
+        let gMatch = groups.find(g => gCode && (g.code === gCode || gCode.includes(g.code) || g.name.includes(gCode)));
+        if (!gMatch) gMatch = groups[0];
+        const termVal = Math.min(4, Math.max(1, pInt(ch.term, (idx % 4) + 1)));
+        const lecVal = Math.min(12, Math.max(1, pInt(ch.lectures ?? ch.lectureCount, 3)));
+        const ctVal = Math.min(5, Math.max(0, pInt(ch.ct ?? ch.ctCount, 1)));
+        const diffRaw = String(ch.difficulty || 'না').trim();
+        const isHard = diffRaw === 'হ্যাঁ' || diffRaw === 'কঠিন' || diffRaw.toLowerCase() === 'yes' || diffRaw.toLowerCase() === 'hard';
+        return {
+          id: uid('ch'),
+          num: pInt(ch.num ?? ch.number, idx + 1),
+          name: String(ch.name || ch.title || `অধ্যায় ${idx + 1}`).trim(),
+          groupId: gMatch.id,
+          term: termVal,
+          lectures: lecVal,
+          ct: ctVal,
+          hasExam: true,
+          difficulty: isHard ? 'হ্যাঁ' : 'না',
+          concept: String(ch.concept || ch.author || ch.note || '').trim()
+        };
+      });
+
+      const md = parsed?.marksDistribution || {};
+      const marks = {
+        total: pInt(md.total, 100),
+        cq: pInt(md.cq, 50),
+        short: pInt(md.short ?? md.sq, 20),
+        mcq: pInt(md.mcq, 30),
+        time: String(md.time || '৩ ঘণ্টা').trim(),
+        summary: String(md.summary || '').trim()
+      };
+
+      const detectedTitle = String(parsed?.subjectName || parsed?.bookTitle || '').trim();
+      return {
+        subjectName: fallbackSubName || detectedTitle || 'নতুন বিষয়',
+        detectedTitle,
+        useGroups: groups.length > 1,
+        groups,
+        marks,
+        chapters
+      };
+    }
+
+    async function runGeminiScreenshotAnalysis() {
+      if (ui.aiBusy) return;
+      if (ui.aiProcessingFiles > 0) {
+        toast('ছবি অপটিমাইজ হচ্ছে, এক মুহূর্ত অপেক্ষা করুন...');
+        for (let i = 0; i < 30 && ui.aiProcessingFiles > 0; i++) await new Promise(r => setTimeout(r, 150));
+      }
+      if (!ui.aiFiles.length) {
+        toast('অন্তত ১টি সূচিপত্র বা অধ্যায়ের স্ক্রিনশট আপলোড করুন!', 'err');
+        return;
+      }
+
+      ui.aiBusy = true;
+      ui.aiTechLogs = [];
+      document.getElementById('ai-error-box').classList.add('hidden');
+      const runBtn = document.getElementById('ai-run-img');
+      const spinner = document.getElementById('ai-run-spinner');
+      const btnText = document.getElementById('ai-run-btn-text');
+      runBtn.disabled = true;
+      spinner.classList.remove('hidden');
+      btnText.textContent = 'Gemini AI বিশ্লেষণ করছে...';
+
+      const startTime = Date.now();
+      const timerEl = document.getElementById('ai-elapsed-timer');
+      const timerId = setInterval(() => {
+        const sec = Math.floor((Date.now() - startTime) / 1000);
+        timerEl.textContent = `${toBn(sec)} সেকেন্ড`;
+      }, 500);
+
+      const totalKB = ui.aiFiles.reduce((a, f) => a + (f.kb || 0), 0);
+      const steps = [
+        { status: 'done', text: `ধাপ ১/৪: ${toBn(ui.aiFiles.length)}টি ছবি প্রসেস ও অপটিমাইজ সম্পন্ন (~${toBn(totalKB)} KB)` },
+        { status: 'active', text: 'ধাপ ২/৪: API মোড ও মডেল নির্বাচন চলছে...' },
+        { status: 'wait', text: 'ধাপ ৩/৪: Gemini Vision বিশ্লেষণ চলছে...' },
+        { status: 'wait', text: 'ধাপ ৪/৪: JSON পার্স ও প্ল্যান যাচাই' }
+      ];
+      setAIStepper(steps);
+
+      const subNameInput = document.getElementById('ai-sub-name').value.trim();
+      const clsObj = state.classes.find(c => c.id === document.getElementById('ai-cls-sel').value);
+      const promptText = `You are an expert Bangladeshi school curriculum analyst (NCTB). Carefully read ALL ${ui.aiFiles.length} uploaded images COMPLETELY (every single page of Table of Contents AND Marks Distribution table — NEVER stop after page 1!).
+Class selected: ${clsObj?.name || ''}. Subject typed: ${subNameInput || 'Auto-detect'}.
+Extract EVERY chapter, story (গদ্য), poem (কবিতা), novel (উপন্যাস), drama (নাটক), or unit visible across all images (can be 10–60+ entries).
+Group rules:
+- For Bangla 1st Paper: code "ক" name "গদ্য", code "খ" name "কবিতা", code "গ" name "সহপাঠ (উপন্যাস ও নাটক)".
+- For Math: code "ক" name "বীজগণিত", code "খ" name "জ্যামিতি", code "গ" name "ত্রিকোণমিতি ও পরিমিতি", code "ঘ" name "পরিসংখ্যান".
+- For other subjects, detect the natural groups shown in the images.
+Return ONLY valid JSON with this exact schema:
+{
+  "subjectName": "detected subject name in Bangla",
+  "bookTitle": "detected book title in Bangla",
+  "marksDistribution": { "total": 100, "cq": 50, "short": 20, "mcq": 30, "time": "৩ ঘণ্টা", "summary": "brief Bangla summary from marks image" },
+  "groups": [ { "code": "ক", "name": "group name" } ],
+  "chapters": [
+    { "num": 1, "name": "exact chapter title in Bangla", "groupCode": "ক", "term": 1, "lectures": 3, "ct": 1, "difficulty": "না", "concept": "author name or 1 short line concept" }
+  ]
+}
+Distribute chapters evenly across terms 1, 2, 3, and 4.`;
+
+      const imageParts = ui.aiFiles.map(f => ({
+        inlineData: { mimeType: f.mimeType || 'image/jpeg', data: f.b64 }
+      }));
+
+      // Key pool: personal keys first if present, else Canvas built-in proxy ("")
+      const keyEntries = (state.settings.apiKeys || []).length
+        ? state.settings.apiKeys.map((k, idx) => ({ label: `ব্যক্তিগত API Key #${toBn(idx + 1)} (${k.label})`, key: k.key.trim() }))
+        : [{ label: 'Canvas বিল্ট-ইন প্রক্সি', key: '' }];
+
+      let lastErr = null;
+      let successDraft = null;
+
+      try {
+        outer:
+        for (const ke of keyEntries) {
+          const models = await discoverModelsForKey(ke.key);
+          ui.aiTechLogs.push(`[Key] ${ke.label} -> Models: ${models.join(', ')}`);
+          for (const model of models) {
+            steps[1] = { status: 'done', text: `ধাপ ২/৪: ${ke.label} • মডেল: ${model}` };
+            steps[2] = { status: 'active', text: `ধাপ ৩/৪: Gemini Vision বিশ্লেষণ চলছে (${model})...` };
+            setAIStepper(steps);
+
+            for (const useMime of [true, false]) {
+              const genCfg = { temperature: 0.15, maxOutputTokens: 8192 };
+              if (useMime) genCfg.responseMimeType = 'application/json';
+              const payload = {
+                contents: [{ role: 'user', parts: [{ text: promptText }, ...imageParts] }],
+                generationConfig: genCfg
+              };
+              const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(ke.key)}`;
+              try {
+                const res = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+                });
+                const textBody = await res.text();
+                if (!res.ok) {
+                  let errMsg = textBody.slice(0, 260);
+                  try { const j = JSON.parse(textBody); errMsg = j.error?.message || errMsg; } catch (e) {}
+                  ui.aiTechLogs.push(`[HTTP ${res.status}] ${model} (mime=${useMime}): ${errMsg}`);
+                  lastErr = { status: res.status, message: errMsg };
+                  if (res.status === 400 && useMime && errMsg.toLowerCase().includes('responsemimetype')) continue;
+                  break; // move to next model
+                }
+                const data = JSON.parse(textBody);
+                const parts = data?.candidates?.[0]?.content?.parts || [];
+                // CRITICAL: skip Gemini 2.5 thinking parts!
+                const joinedText = parts
+                  .filter(p => !p.thought && typeof p.text === 'string')
+                  .map(p => p.text)
+                  .join('\n')
+                  .trim();
+                ui.aiTechLogs.push(`[OK] ${model} received ${joinedText.length} chars`);
+                steps[2] = { status: 'done', text: `ধাপ ৩/৪: Gemini Vision উত্তর পাওয়া গেছে (${model})` };
+                steps[3] = { status: 'active', text: 'ধাপ ৪/৪: JSON পার্স ও প্ল্যান যাচাই চলছে...' };
+                setAIStepper(steps);
+
+                const parsed = extractBalancedJSON(joinedText);
+                if (!parsed) {
+                  lastErr = { status: 200, message: 'AI উত্তরটি সম্পূর্ণ JSON ফরম্যাটে আসেনি (সম্ভবত কাট-অফ হয়েছে)।' };
+                  ui.aiTechLogs.push(`[JSON FAIL] ${model}: ${joinedText.slice(0, 220)}`);
+                  continue;
+                }
+                const draft = normalizeAIDraft(parsed, subNameInput);
+                if (!draft.chapters.length) {
+                  lastErr = { status: 200, message: 'ছবি থেকে কোনো অধ্যায়/কবিতা শনাক্ত হয়নি।' };
+                  continue;
+                }
+                successDraft = draft;
+                steps[3] = { status: 'done', text: `ধাপ ৪/৪: সফল! মোট ${toBn(draft.chapters.length)}টি অধ্যায় ও মানবণ্টন শনাক্ত হয়েছে।` };
+                setAIStepper(steps);
+                break outer;
+              } catch (netErr) {
+                ui.aiTechLogs.push(`[NET ERR] ${model}: ${netErr.message}`);
+                lastErr = { status: 0, message: netErr.message || 'Network error' };
+                break;
+              }
+            }
+          }
+        }
+      } finally {
+        clearInterval(timerId);
+        ui.aiBusy = false;
+        runBtn.disabled = false;
+        spinner.classList.add('hidden');
+        btnText.textContent = 'Gemini AI দিয়ে বিশ্লেষণ ও প্ল্যান তৈরি করুন';
+      }
+
+      if (successDraft) {
+        ui.aiDraft = successDraft;
+        renderAIDraftReview();
+        document.getElementById('ai-review-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast(`সফল! ${toBn(successDraft.chapters.length)}টি অধ্যায় পাওয়া গেছে।`);
+      } else {
+        const st = lastErr?.status || 0;
+        let cause = 'ইন্টারনেট সংযোগ বা API সীমাবদ্ধতার কারণে বিশ্লেষণ হয়নি।';
+        if (st === 401 || st === 403) cause = 'API Key সঠিক নয় অথবা অনুমতি নেই (অথবা Preview প্রক্সি সীমাবদ্ধ)।';
+        else if (st === 404) cause = 'নির্বাচিত মডেলটি পাওয়া যায়নি; ব্যক্তিগত API Key যোগ করে আবার চেষ্টা করুন।';
+        else if (st === 429) cause = 'API কোটা শেষ বা খুব দ্রুত বারবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।';
+        else if (st === 0) cause = 'নেটওয়ার্ক ব্লক বা CORS/ইন্টারনেট সমস্যা।';
+        document.getElementById('ai-err-title').textContent = `বিশ্লেষণ ব্যর্থ হয়েছে ${st ? `(HTTP ${toBn(st)})` : ''}`;
+        document.getElementById('ai-err-msg').textContent = lastErr?.message || 'অজানা ত্রুটি।';
+        document.getElementById('ai-err-cause').textContent = `সম্ভাব্য কারণ: ${cause}`;
+        document.getElementById('ai-tech-log').textContent = ui.aiTechLogs.join('\n');
+        document.getElementById('ai-error-box').classList.remove('hidden');
+        steps[2].status = 'err';
+        setAIStepper(steps);
+      }
+    }
+
+    function renderAIDraftReview() {
+      const box = document.getElementById('ai-review-card');
+      const d = ui.aiDraft;
+      if (!d) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+
+      const clsObj = state.classes.find(c => c.id === document.getElementById('ai-cls-sel').value);
+      const classMismatch = clsObj && clsObj.name.includes('দশম') && /৯ম|নবম/.test(d.subjectName);
+      const gChips = d.groups.map(g => {
+        const cnt = d.chapters.filter(c => c.groupId === g.id).length;
+        return `<span class="px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-900 text-[10.5px] font-bold">${esc(g.code)} বিভাগ (${esc(g.name)}): ${toBn(cnt)}টি</span>`;
+      }).join('');
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 pb-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-emerald-900">✅ বিশ্লেষণ সফল! যাচাই করে সংরক্ষণ করুন</h3>
+            <p class="text-[11px] text-emerald-800">মোট ${toBn(d.chapters.length)}টি অধ্যায় শনাক্ত হয়েছে • প্রয়োজনে যেকোনো তথ্য সম্পাদনা করুন</p>
+          </div>
+          <button type="button" id="ai-draft-discard" class="px-2.5 py-1 rounded-xl bg-white border border-slate-300 text-[11px] font-bold text-slate-600">বাতিল</button>
         </div>
-        <textarea id="mc-con" rows="2" placeholder="প্রাথমিক ধারণা..." class="w-full border border-slate-300 rounded-xl p-2 text-xs">${esc(c.concept||'')}</textarea>
-        <div class="flex justify-end gap-2"><button id="mc-x" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">বাতিল</button><button id="mc-ok" class="px-4 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">সেভ</button></div>`);
-      document.getElementById('mc-x').onclick = closeModal;
-      document.getElementById('mc-ok').onclick = () => {
-        c.name = document.getElementById('mc-name').value.trim() || 'অধ্যায়';
-        c.term = pInt(document.getElementById('mc-term').value, 1);
-        c.lectures = pInt(document.getElementById('mc-lec').value, 4);
-        c.ct = pInt(document.getElementById('mc-ct').value, 1);
-        c.concept = document.getElementById('mc-con').value.trim();
-        if (isNew) sub.chapters.push(c);
-        save(); closeModal(); renderPlan(); toast('অধ্যায় সংরক্ষিত হয়েছে!');
+
+        ${classMismatch ? `<div class="bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold rounded-xl px-3 py-2">ℹ️ আপনি <strong>${esc(clsObj.name)}</strong> নির্বাচন করেছেন, কিন্তু বিষয়ের নামে “৯ম/নবম” লেখা আছে। চাইলে উপরে শ্রেণি বা নিচে নামটি পরিবর্তন করে নিতে পারেন।</div>` : ''}
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10.5px] font-bold text-slate-600 mb-0.5">সাবজেক্টের নাম (সম্পাদনাযোগ্য)</label>
+            <input id="ai-dr-subname" value="${esc(d.subjectName)}" class="w-full border border-emerald-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+            ${d.detectedTitle ? `<div class="text-[10px] text-slate-500 mt-0.5">শনাক্তকৃত বই: ${esc(d.detectedTitle)}</div>` : ''}
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <div><label class="block text-[9.5px] font-bold text-slate-600">মোট</label><input id="ai-dr-tot" type="number" value="${d.marks.total}" class="w-full border border-slate-300 rounded-lg px-1.5 py-1 text-xs bg-white"></div>
+            <div><label class="block text-[9.5px] font-bold text-slate-600">সৃজনশীল</label><input id="ai-dr-cq" type="number" value="${d.marks.cq}" class="w-full border border-slate-300 rounded-lg px-1.5 py-1 text-xs bg-white"></div>
+            <div><label class="block text-[9.5px] font-bold text-slate-600">সংক্ষিপ্ত</label><input id="ai-dr-sq" type="number" value="${d.marks.short}" class="w-full border border-slate-300 rounded-lg px-1.5 py-1 text-xs bg-white"></div>
+            <div><label class="block text-[9.5px] font-bold text-slate-600">MCQ</label><input id="ai-dr-mcq" type="number" value="${d.marks.mcq}" class="w-full border border-slate-300 rounded-lg px-1.5 py-1 text-xs bg-white"></div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">${gChips}</div>
+
+        <div class="max-h-80 overflow-y-auto space-y-1.5 pr-1">
+          ${d.chapters.map((ch, idx) => `
+            <div class="bg-white border border-slate-200 rounded-xl p-2 grid grid-cols-12 gap-1.5 items-center text-[11px]">
+              <input data-i="${idx}" data-f="name" value="${esc(ch.name)}" class="ai-dr-ch col-span-12 sm:col-span-4 border border-slate-300 rounded-lg px-2 py-1 font-bold">
+              <select data-i="${idx}" data-f="groupId" class="ai-dr-ch col-span-4 sm:col-span-2 border border-slate-300 rounded-lg px-1 py-1 bg-slate-50">
+                ${d.groups.map(g => `<option value="${g.id}" ${ch.groupId===g.id?'selected':''}>${esc(g.code)} বিভাগ</option>`).join('')}
+              </select>
+              <select data-i="${idx}" data-f="term" class="ai-dr-ch col-span-3 sm:col-span-2 border border-slate-300 rounded-lg px-1 py-1 bg-slate-50">
+                ${[1,2,3,4].map(t => `<option value="${t}" ${+ch.term===t?'selected':''}>টার্ম-${toBn(t)}</option>`).join('')}
+              </select>
+              <input data-i="${idx}" data-f="lectures" type="number" min="1" max="15" value="${ch.lectures}" title="লেকচার" class="ai-dr-ch col-span-2 sm:col-span-1 border border-slate-300 rounded-lg px-1 py-1 text-center">
+              <input data-i="${idx}" data-f="ct" type="number" min="0" max="5" value="${ch.ct}" title="CT" class="ai-dr-ch col-span-2 sm:col-span-1 border border-slate-300 rounded-lg px-1 py-1 text-center">
+              <button type="button" data-i="${idx}" class="ai-dr-rm col-span-1 text-rose-600 font-bold text-center">×</button>
+              <input data-i="${idx}" data-f="concept" value="${esc(ch.concept)}" placeholder="লেখক / প্রাথমিক ধারণা" class="ai-dr-ch col-span-12 border border-slate-200 rounded-lg px-2 py-1 text-[10.5px] text-slate-600 bg-slate-50">
+            </div>`).join('')}
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="ai-dr-add-ch" class="px-3 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-xs font-bold">+ অধ্যায় যোগ</button>
+          <button type="button" id="ai-dr-save" class="flex-1 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold shadow">✓ প্ল্যানটি সংরক্ষণ ও রুটিনে যুক্ত করুন</button>
+        </div>`;
+
+      document.getElementById('ai-draft-discard').onclick = () => { ui.aiDraft = null; renderAIDraftReview(); };
+      document.getElementById('ai-dr-subname').oninput = e => { ui.aiDraft.subjectName = e.target.value; };
+      ['tot','cq','sq','mcq'].forEach(k => {
+        const el = document.getElementById(`ai-dr-${k}`);
+        el.oninput = () => { const map = { tot:'total', cq:'cq', sq:'short', mcq:'mcq' }; ui.aiDraft.marks[map[k]] = pInt(el.value, 0); };
+      });
+      box.querySelectorAll('.ai-dr-ch').forEach(el => {
+        el.addEventListener('change', () => {
+          const idx = +el.dataset.i, f = el.dataset.f;
+          ui.aiDraft.chapters[idx][f] = (f === 'term' || f === 'lectures' || f === 'ct') ? pInt(el.value, 1) : el.value;
+        });
+      });
+      box.querySelectorAll('.ai-dr-rm').forEach(btn => {
+        btn.onclick = () => { ui.aiDraft.chapters.splice(+btn.dataset.i, 1); renderAIDraftReview(); };
+      });
+      document.getElementById('ai-dr-add-ch').onclick = () => {
+        ui.aiDraft.chapters.push({ id: uid('ch'), num: ui.aiDraft.chapters.length + 1, name: 'নতুন অধ্যায়', groupId: ui.aiDraft.groups[0].id, term: 4, lectures: 3, ct: 1, hasExam: true, difficulty: 'না', concept: '' });
+        renderAIDraftReview();
+      };
+      document.getElementById('ai-dr-save').onclick = () => {
+        const cid = document.getElementById('ai-cls-sel').value;
+        const m = ui.aiDraft.marks;
+        const ns = {
+          id: uid('sub'),
+          classId: cid,
+          name: (ui.aiDraft.subjectName || 'নতুন বিষয়').trim(),
+          useGroups: ui.aiDraft.useGroups,
+          groups: ui.aiDraft.groups,
+          marksDistribution: m,
+          chapters: ui.aiDraft.chapters.map((c, idx) => ({ ...c, num: idx + 1, hasExam: true })),
+          termConfigs: [1,2,3,4].map(t => ({ term: t, name: TERM_NAMES[t - 1], cq: m.cq || 50, mcq: m.mcq || 30, sq: m.short || 20 })),
+          modelTests: [1,2,3,4].map(t => ({ id: uid('mt'), num: t, term: t, title: `মডেল পরীক্ষা-${toBn(t)}`, cq: 30, mcq: 10, sq: 10, chapterIds: [], discussion: `টার্ম-${toBn(t)}-এর ৫০ নম্বরের মডেল পরীক্ষা (৪ কার্যদিবস)।` })),
+          logs: {}
+        };
+        state.subjects.push(ns);
+        save();
+        ui.aiDraft = null;
+        ui.planClassId = cid;
+        ui.planSubId = ns.id;
+        ui.planLevel = 3;
+        ui.planSubTab = 'summary';
+        goTab('plan');
+        toast(`"${ns.name}" (${toBn(ns.chapters.length)} অধ্যায়) সফলভাবে সংরক্ষিত!`);
+      };
+    }
+
+    function parseSmartSyllabusText(raw, fallbackSubName) {
+      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+      const groups = [
+        { id: 'g1', code: 'ক', name: 'গদ্য' },
+        { id: 'g2', code: 'খ', name: 'কবিতা' },
+        { id: 'g3', code: 'গ', name: 'সহপাঠ (উপন্যাস ও নাটক)' }
+      ];
+      let curGroup = 'g1';
+      let hasBanglaHeaders = false;
+      const chapters = [];
+      lines.forEach(line => {
+        if (/^(গদ্য|ক বিভাগ)\s*[:ঃ]?/i.test(line) && line.length < 30) { curGroup = 'g1'; hasBanglaHeaders = true; return; }
+        if (/^(কবিতা|পদ্য|খ বিভাগ)\s*[:ঃ]?/i.test(line) && line.length < 30) { curGroup = 'g2'; hasBanglaHeaders = true; return; }
+        if (/^(সহপাঠ|উপন্যাস|নাটক|গ বিভাগ)\s*[:ঃ]?/i.test(line) && line.length < 40) { curGroup = 'g3'; hasBanglaHeaders = true; return; }
+
+        if (line.includes('|')) {
+          const p = line.split('|').map(x => x.trim());
+          const g = groups.find(x => p[0].includes(x.code)) || groups[chapters.length % groups.length];
+          chapters.push({ id: uid('ch'), num: chapters.length + 1, name: p[1] || p[0], groupId: g.id, term: (chapters.length % 4) + 1, lectures: pInt(p[2], 3), ct: pInt(p[3], 1), hasExam: true, difficulty: 'না', concept: p[4] || '' });
+        } else {
+          const clean = line.replace(/^[০-৯0-9]+[.)।\-\s]+/, '').trim();
+          if (!clean) return;
+          const parts = clean.split(/[—–-]/).map(x => x.trim());
+          chapters.push({ id: uid('ch'), num: chapters.length + 1, name: parts[0], groupId: curGroup, term: (chapters.length % 4) + 1, lectures: 3, ct: 1, hasExam: true, difficulty: 'না', concept: parts.slice(1).join(' — ') });
+        }
+      });
+      const usedGroups = hasBanglaHeaders ? groups : [{ id:'g1', code:'ক', name:'প্রথম বিভাগ' }, { id:'g2', code:'খ', name:'দ্বিতীয় বিভাগ' }, { id:'g3', code:'গ', name:'তৃতীয় বিভাগ' }];
+      return {
+        subjectName: fallbackSubName || 'নতুন বিষয়',
+        detectedTitle: '',
+        useGroups: true,
+        groups: usedGroups,
+        marks: { total: 100, cq: 50, short: 20, mcq: 30, time: '৩ ঘণ্টা', summary: '' },
+        chapters: chapters.map((c, i) => ({ ...c, term: Math.min(4, Math.floor((i * 4) / Math.max(1, chapters.length)) + 1) }))
       };
     }
 
@@ -1824,7 +2252,7 @@
       goTab('dashboard');
       setInterval(updateLiveClockUI, 1000);
 
-      // Navigation clicks
+      // Navigation clicks (top scrollable pill bar)
       document.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => goTab(b.dataset.nav)));
       document.getElementById('mob-more-btn').onclick = () => document.getElementById('mobile-drawer').classList.remove('hidden');
       document.getElementById('mob-drawer-close').onclick = () => document.getElementById('mobile-drawer').classList.add('hidden');
@@ -2042,10 +2470,81 @@
       };
 
       // AI events
-      document.getElementById('ai-mode-img').onclick = () => { document.getElementById('ai-panel-img').classList.remove('hidden'); document.getElementById('ai-panel-txt').classList.add('hidden'); };
-      document.getElementById('ai-mode-txt').onclick = () => { document.getElementById('ai-panel-txt').classList.remove('hidden'); document.getElementById('ai-panel-img').classList.add('hidden'); };
-      document.getElementById('ai-file-inp').onchange = e => {
-        Array.from(e.target.files || []).forEach(f => { const r = new FileReader(); r.onload = ev => { ui.aiFiles.push({ url: ev.target.result, b64: ev.target.result.split(',')[1] }); renderAI(); }; r.readAsDataURL(f); });
+      document.getElementById('ai-mode-img').onclick = () => {
+        document.getElementById('ai-panel-img').classList.remove('hidden');
+        document.getElementById('ai-panel-txt').classList.add('hidden');
+        document.getElementById('ai-mode-img').className = 'px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold';
+        document.getElementById('ai-mode-txt').className = 'px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold';
+      };
+      document.getElementById('ai-mode-txt').onclick = () => {
+        document.getElementById('ai-panel-txt').classList.remove('hidden');
+        document.getElementById('ai-panel-img').classList.add('hidden');
+        document.getElementById('ai-mode-txt').className = 'px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold';
+        document.getElementById('ai-mode-img').className = 'px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold';
+      };
+      document.getElementById('ai-file-inp').onchange = async e => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        const append = document.getElementById('ai-append-chk').checked;
+        if (!append) ui.aiFiles = [];
+        ui.aiProcessingFiles += files.length;
+        renderAI();
+        const results = await Promise.all(files.map(f => compressImageForVision(f)));
+        ui.aiProcessingFiles = Math.max(0, ui.aiProcessingFiles - files.length);
+        results.filter(Boolean).forEach(r => ui.aiFiles.push(r));
+        e.target.value = '';
+        renderAI();
+        toast(`${toBn(results.filter(Boolean).length)}টি ছবি প্রস্তুত হয়েছে!`);
+      };
+      document.getElementById('ai-clear-imgs').onclick = () => { ui.aiFiles = []; renderAI(); };
+      document.getElementById('ai-thumbs').addEventListener('click', e => {
+        const b = e.target.closest('.ai-rm-img');
+        if (b) { ui.aiFiles.splice(+b.dataset.idx, 1); renderAI(); }
+      });
+      document.getElementById('ai-run-img').onclick = runGeminiScreenshotAnalysis;
+      document.getElementById('ai-err-retry').onclick = runGeminiScreenshotAnalysis;
+      document.getElementById('ai-err-to-txt').onclick = () => document.getElementById('ai-mode-txt').click();
+      document.getElementById('ai-err-add-key').onclick = () => {
+        const det = document.getElementById('ai-key-details');
+        det.open = true;
+        det.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      document.getElementById('ai-k-add').onclick = () => {
+        if (state.settings.apiKeys.length >= 15) return toast('সর্বোচ্চ ১৫টি Key রাখা যাবে।', 'err');
+        const key = document.getElementById('ai-k-val').value.trim();
+        if (!key) return toast('API Key লিখুন।', 'err');
+        state.settings.apiKeys.push({ label: document.getElementById('ai-k-lbl').value.trim() || `Key-${state.settings.apiKeys.length + 1}`, key });
+        document.getElementById('ai-k-val').value = '';
+        document.getElementById('ai-k-lbl').value = '';
+        save(); renderAI(); toast('API Key যোগ হয়েছে!');
+      };
+      document.getElementById('ai-k-list').addEventListener('click', async e => {
+        const del = e.target.closest('.ai-k-del');
+        if (del) { state.settings.apiKeys.splice(+del.dataset.ki, 1); save(); renderAI(); return; }
+        const tst = e.target.closest('.ai-k-test');
+        if (tst) {
+          const k = state.settings.apiKeys[+tst.dataset.ki];
+          if (!k) return;
+          toast('কী যাচাই করা হচ্ছে...');
+          const models = await discoverModelsForKey(k.key);
+          toast(`সক্রিয় মডেল: ${models[0] || 'gemini-2.5-flash'}`);
+        }
+      });
+      document.getElementById('ai-load-sample-bn').onclick = () => {
+        document.getElementById('ai-sub-name').value = 'বাংলা ১ম পত্র';
+        document.getElementById('ai-paste-area').value = `গদ্য:\n১. প্রত্যুপকার — ঈশ্বরচন্দ্র বিদ্যাসাগর\n২. সুভা — রবীন্দ্রনাথ ঠাকুর\n৩. বই পড়া — প্রমথ চৌধুরী\n৪. অভাগীর স্বর্গ — শরৎচন্দ্র চট্টোপাধ্যায়\n৫. পল্লীসাহিত্য — মুহম্মদ শহীদুল্লাহ্\n৬. আম-আঁটির ভেঁপু — বিভূতিভূষণ বন্দ্যোপাধ্যায়\n৭. মানুষ মুহম্মদ (স.) — মোহাম্মদ ওয়াজেদ আলী\n৮. নিমগাছ — বনফুল\n৯. শিক্ষা ও মনুষ্যত্ব — মোতাহের হোসেন চৌধুরী\n১০. একাত্তরের দিনগুলি — জাহানারা ইমাম\n\nকবিতা:\n১. বঙ্গবাণী — আবদুল হাকিম\n২. কপোতাক্ষ নদ — মাইকেল মধুসূদন দত্ত\n৩. জীবন-সঙ্গীত — হেমচন্দ্র বন্দ্যোপাধ্যায়\n৪. মানুষ — কাজী নজরুল ইসলাম\n৫. সেইদিন এই মাঠ — জীবনানন্দ দাশ\n৬. পল্লিজননী — জসীমউদ্দীন\n৭. রানার — সুকান্ত ভট্টাচার্য\n৮. তোমাকে পাওয়ার জন্যে, হে স্বাধীনতা — শামসুর রাহমান\n৯. আমার পরিচয় — সৈয়দ শামসুল হক\n১০. স্বাধীনতা, এ শব্দটি কীভাবে আমাদের হলো — নির্মলেন্দু গুণ\n\nউপন্যাস:\n১. ১৯৭১ — হুমায়ূন আহমেদ\n\nনাটক:\n১. বহিপীর — সৈয়দ ওয়ালীউল্লাহ্`;
+        toast('নমুনা সিলেবাস লোড হয়েছে!');
+      };
+      document.getElementById('ai-run-txt').onclick = () => {
+        const raw = document.getElementById('ai-paste-area').value.trim();
+        if (!raw) return toast('টেক্সট পেস্ট করুন!', 'err');
+        const subName = document.getElementById('ai-sub-name').value.trim();
+        const draft = parseSmartSyllabusText(raw, subName);
+        if (!draft.chapters.length) return toast('কোনো অধ্যায় পাওয়া যায়নি।', 'err');
+        ui.aiDraft = draft;
+        renderAIDraftReview();
+        document.getElementById('ai-review-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast(`${toBn(draft.chapters.length)}টি অধ্যায় পার্স হয়েছে! যাচাই করে সেভ করুন।`);
       };
       document.getElementById('ai-run-txt').onclick = () => {
         const raw = document.getElementById('ai-paste-area').value.trim(); if (!raw) return toast('টেক্সট পেস্ট করুন!', 'err');
