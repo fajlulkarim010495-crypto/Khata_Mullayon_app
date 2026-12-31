@@ -54,7 +54,6 @@
 <body class="min-h-screen bg-slate-100 text-slate-900">
 
 <div id="app-shell" class="max-w-5xl mx-auto min-h-screen pb-10">
-  <!-- Sticky Header + Scrollable Top Pill Navigation -->
   <header class="sticky top-0 z-40 bg-emerald-800 text-white shadow-md">
     <div class="px-3 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -105,7 +104,7 @@
   const BN_DAYS = ['রবিবার','সোমবার','মঙ্গলবার','বুধবার','বৃহস্পতিবার','শুক্রবার','শনিবার'];
   const BN_DAYS_SHORT = ['রবি','সোম','মঙ্গল','বুধ','বৃহ','শুক্র','শনি'];
   const BN_MONTHS = ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
-  const WORKING_DOWS = [6, 0, 1, 2, 3, 4]; // Sat - Thu (5=Friday strictly off)
+  const WORKING_DOWS = [6, 0, 1, 2, 3, 4]; // Sat - Thu (5 = Friday strictly off)
 
   const NAV_TABS = [
     { id: 'dashboard', label: 'ড্যাশবোর্ড' },
@@ -118,7 +117,39 @@
     { id: 'settings', label: 'সেটিংস' }
   ];
 
-  // শিক্ষা মন্ত্রণালয়ের ২১ ও ২৩ ডিসেম্বর ২০২৬ সংশোধিত প্রজ্ঞাপন অনুযায়ী ২০২৭ সালের ২৫টি অফিশিয়াল ছুটি (মোট ৭২ দিন; শুক্র-শনি বাদে ৫৪ দিন)
+  // Strict text+vision model filter (excludes image-gen, audio, tts, embeddings, etc.)
+  function isUsableTextVisionModel(name) {
+    const n = String(name || '').toLowerCase().replace(/^models\//, '').trim();
+    if (!n.startsWith('gemini-')) return false;
+    if (/(embedding|tts|imagen|veo|audio|live|aqa|robotics|image|banana|lyria|computer-use|deep-research|learnlm|gemma|customtools|dialog|transcribe|realtime|vision-only|bisect)/i.test(n)) {
+      return false;
+    }
+    return true;
+  }
+
+  function rankModel(name) {
+    const x = String(name || '').toLowerCase();
+    if (/^gemini-flash-latest$/.test(x)) return 1;
+    if (/^gemini-2\.5-flash-lite/.test(x) && !/preview|exp/.test(x)) return 2;
+    if (/^gemini-2\.5-flash$/.test(x)) return 3;
+    if (/^gemini-3.*flash/.test(x)) return 4;
+    if (/^gemini-2\.0-flash$/.test(x)) return 5;
+    if (/^gemini-2\.0-flash-lite/.test(x)) return 6;
+    if (/flash-lite/.test(x)) return 7;
+    if (/flash/.test(x) && !/preview|exp/.test(x)) return 8;
+    if (/flash/.test(x)) return 9;
+    if (/gemini-pro-latest$/.test(x)) return 10;
+    if (/pro/.test(x) && !/preview|exp/.test(x)) return 11;
+    if (/pro/.test(x)) return 12;
+    return 15;
+  }
+
+  function sortAndFilterModels(list) {
+    const uniq = [...new Set((list || []).map(m => String(m || '').replace(/^models\//, '').trim()).filter(isUsableTextVisionModel))];
+    uniq.sort((a, b) => rankModel(a) - rankModel(b) || a.localeCompare(b));
+    return uniq;
+  }
+
   function getDefaultHolidays() {
     return [
       { id:'h1',  name:'শব-ই-মিরাজ', cat:'ধর্মীয়', start:'2027-01-06', end:'2027-01-06', keep:true, lunar:true },
@@ -310,7 +341,6 @@
     };
   }
 
-  // Defensive state hydration (keeps existing Key-1, Key-2, dates, etc. intact!)
   function loadState() {
     const base = createDefaultState();
     try {
@@ -327,8 +357,9 @@
         base.settings.endDate = isValidISO(p.settings.endDate || p.settings.classEndDate) ? (p.settings.endDate || p.settings.classEndDate) : base.settings.endDate;
         base.settings.termDays = clampInt(p.settings.termDays ?? p.settings.termExamDays, 1, 40, 13);
         base.settings.modelDays = clampInt(p.settings.modelDays ?? p.settings.modelTestDays, 1, 20, 4);
-        base.settings.aiModel = p.settings.aiModel || 'auto';
         base.settings.lastSaved = p.settings.lastSaved || '';
+        const savedModel = p.settings.aiModel || 'auto';
+        base.settings.aiModel = (savedModel === 'auto' || isUsableTextVisionModel(savedModel)) ? savedModel : 'auto';
       }
 
       if (Array.isArray(p.holidays) && p.holidays.length) {
@@ -362,7 +393,11 @@
           return { id: k.id || ('k_' + i + '_' + Date.now()), label: k.label || ('Key-' + (i+1)), key: String(k.key || '').trim(), status: k.status || '', lastError: k.lastError || '' };
         }).filter(k => k.key.length > 0);
       }
-      if (Array.isArray(p.discoveredModels)) base.discoveredModels = p.discoveredModels;
+
+      // Re-filter cached discoveredModels so image-gen models saved earlier are purged immediately
+      if (Array.isArray(p.discoveredModels)) {
+        base.discoveredModels = sortAndFilterModels(p.discoveredModels);
+      }
 
       if (p.ui && typeof p.ui === 'object') {
         base.ui = { ...base.ui, ...p.ui };
@@ -375,8 +410,7 @@
   }
 
   let state = loadState();
-  // Runtime-only AI state (not saved to localStorage)
-  let aiFiles = []; // [{id, name, previewUrl, sizeKB, file}]
+  let aiFiles = [];
   let aiRunning = false;
   let aiStep = 0;
   let aiTimerSec = 0;
@@ -389,7 +423,6 @@
   let aiTargetClassId = 'c10';
   let aiTargetSubjectName = '';
 
-  // Utilities
   function isValidISO(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s); }
   function clampInt(v, min, max, def) { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; }
   function uid(prefix) { return (prefix || 'id') + '_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
@@ -448,8 +481,14 @@
       if (!silent) toast('স্টোরেজ পূর্ণ! কিছু স্বাক্ষর বা ব্যাকআপ মুছে নিন।', 'err');
     }
   }
+  function extractApiErrorMsg(rawText) {
+    try {
+      const obj = JSON.parse(rawText);
+      if (obj?.error?.message) return String(obj.error.message).replace(/\s+/g, ' ').slice(0, 180);
+    } catch (_) {}
+    return String(rawText || '').replace(/\s+/g, ' ').slice(0, 160);
+  }
 
-  // Calendar Helpers (6-day week: Sat-Thu active, Friday locked OFF)
   function getHolidayMap() {
     const map = {};
     state.holidays.forEach(h => {
@@ -521,7 +560,6 @@
       return false;
     }
     const spare = working.length - needed;
-    // Distribute spare days evenly across 8 teaching gaps before each exam block
     const baseGap = Math.floor(spare / 8);
     let rem = spare % 8;
     let idx = 0;
@@ -539,7 +577,6 @@
     return true;
   }
 
-  // Build day-by-day lecture schedule for a subject
   function buildSubjectSchedule(sub) {
     if (!sub) return [];
     const hMap = getHolidayMap();
@@ -548,7 +585,6 @@
     const termExams = state.exams.filter(e => e.type === 'term').sort((a, b) => a.num - b.num);
     const tBuckets = { 1: [], 2: [], 3: [], 4: [] };
 
-    // Collect non-exam, non-holiday, non-Friday dates per term window
     allDates.forEach(d => {
       if (getDow(d) === 5 || hMap[d] || eMap[d]) return;
       if (d < termExams[0].start) tBuckets[1].push(d);
@@ -557,7 +593,7 @@
       else tBuckets[4].push(d);
     });
 
-    const assignMap = {}; // date -> {kind, text, chapter, isChapterExam, term}
+    const assignMap = {};
     [1, 2, 3, 4].forEach(t => {
       const days = tBuckets[t];
       const chs = (sub.chapters || []).filter(c => Number(c.term) === t);
@@ -566,7 +602,6 @@
         days.forEach(d => { assignMap[d] = { kind:'rev', text:`টার্ম-${toBn(t)} রিভিশন / বাফার ক্লাস`, term:t }; });
         return;
       }
-      // Reserve proportional slots per chapter inside this term
       const totalReq = chs.reduce((s, c) => s + Math.max(1, Number(c.lectures) || 1), 0);
       let cursor = 0;
       chs.forEach((c, ci) => {
@@ -613,7 +648,6 @@
            state.subjects.find(s => s.classId === classId && (s.name.toLowerCase().includes(target) || target.includes(s.name.toLowerCase())));
   }
 
-  // Period matching helper
   function getRunningPeriod() {
     const now = new Date();
     const curMin = now.getHours() * 60 + now.getMinutes();
@@ -625,7 +659,6 @@
     return null;
   }
 
-  // ==================== HEADER & NAV ====================
   function renderChrome() {
     const hs = document.getElementById('hdr-school');
     const hsub = document.getElementById('hdr-sub');
@@ -791,7 +824,7 @@
     });
   }
 
-  // ==================== 2. LECTURE PLAN (3-Level Drill-Down) ====================
+  // ==================== 2. LECTURE PLAN ====================
   function renderPlanTab(main) {
     if (!state.ui.planClassId) {
       main.innerHTML = `
@@ -1376,13 +1409,12 @@
     document.getElementById('rt-print-go').onclick = () => printHTML(html, 'landscape');
   }
 
-  // ==================== 4. HOLIDAYS 2027 (FULLY EDITABLE) ====================
+  // ==================== 4. HOLIDAYS 2027 ====================
   function renderHolidaysTab(main) {
     const stats = getCalendarStats();
-    let rawTotalDays = 0, keptDays = 0;
+    let keptDays = 0;
     state.holidays.forEach(h => {
       const len = Math.max(1, diffDays(h.start, h.end) + 1);
-      rawTotalDays += len;
       if (h.keep) keptDays += len;
     });
     main.innerHTML = `
@@ -1565,11 +1597,16 @@
       <div class="space-y-2.5">${rows || '<p class="text-xs text-slate-500">কোনো সাবজেক্ট যুক্ত নেই।</p>'}</div>`;
   }
 
-  // ==================== 7. SCREENSHOT AI (GitHub Pages API Key Pool Ready!) ====================
+  // ==================== 7. SCREENSHOT AI (FIXED: Text/Vision Filter + Per-Model 429 Fallback!) ====================
   function renderAITab(main) {
     const mode = state.ui.aiMode || 'image';
     const keyCount = state.apiKeys.length;
-    const modelOptions = ['auto', ...new Set([...(state.discoveredModels || []), 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-1.5-flash'])];
+    const usableDiscovered = sortAndFilterModels(state.discoveredModels || []);
+    const modelOptions = ['auto', ...usableDiscovered];
+
+    if (state.settings.aiModel !== 'auto' && !usableDiscovered.includes(state.settings.aiModel) && usableDiscovered.length) {
+      state.settings.aiModel = 'auto';
+    }
 
     main.innerHTML = `
       <div class="bg-gradient-to-br from-emerald-800 to-indigo-900 text-white rounded-2xl p-4 shadow-sm space-y-1">
@@ -1577,24 +1614,24 @@
         <p class="text-xs text-emerald-100">সূচিপত্র, অধ্যায় ও মানবণ্টনের ছবি দিন অথবা টেক্সট পেস্ট করে ৪ টার্ম + ৪ মডেল + অধ্যায় পরীক্ষার প্ল্যান তৈরি করুন।</p>
       </div>
 
-      <!-- Inline API Key Status + Quick Drawer -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="text-xs font-semibold text-slate-800">
             Gemini API কী: <span class="px-2 py-0.5 rounded-full ${keyCount ? 'bg-emerald-100 text-emerald-900' : 'bg-red-100 text-red-800'} font-bold">${toBn(keyCount)}/১৫ যুক্ত</span>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
-            <select id="ai-model-sel" class="text-[11px] px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 max-w-[160px]">
-              ${modelOptions.map(m => `<option value="${esc(m)}" ${state.settings.aiModel===m?'selected':''}>${m==='auto'?'মডেল: অটো (প্রস্তাবিত)':esc(m)}</option>`).join('')}
+            <select id="ai-model-sel" class="text-[11px] px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 max-w-[175px]">
+              ${modelOptions.map(m => `<option value="${esc(m)}" ${state.settings.aiModel===m?'selected':''}>${m==='auto'?'মডেল: অটো (সকল সচল মডেল)':esc(m)}</option>`).join('')}
             </select>
             <button id="ai-verify-btn" class="px-2.5 py-1 rounded-lg bg-indigo-700 text-white text-[11px] font-semibold">কী ও মডেল যাচাই</button>
             <button id="ai-toggle-keys" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-[11px] font-semibold">${showInlineKeyDrawer ? 'বন্ধ করুন' : 'কী যোগ/দেখুন'}</button>
           </div>
         </div>
+        ${usableDiscovered.length ? `<div class="text-[10px] text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">ফিল্টার করা টেক্সট/ভিশন মডেল: <strong>${toBn(usableDiscovered.length)}টি</strong> (ইমেজ/অডিও মডেল বাদ দেওয়া হয়েছে)</div>` : ''}
         ${showInlineKeyDrawer ? `
           <div class="border-t border-slate-200 pt-2.5 space-y-2">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input id="inline-k-lbl" placeholder="লেবেল (যেমন: Key-3)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">
+              <input id="inline-k-lbl" placeholder="লেবেল (যেমন: Key-6)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">
               <input id="inline-k-val" placeholder="AIzaSy..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:col-span-2">
             </div>
             <button id="inline-k-add" class="w-full py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">+ API Key যোগ করুন</button>
@@ -1607,7 +1644,6 @@
           </div>` : ''}
       </div>
 
-      <!-- Target Class & Subject -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <label class="text-xs font-semibold">শ্রেণি
@@ -1661,7 +1697,6 @@
         `}
       </div>
 
-      <!-- Progress Card -->
       ${aiRunning || aiStep > 0 ? `
         <div class="bg-white rounded-2xl border border-emerald-200 p-3.5 shadow-sm space-y-2">
           <div class="flex items-center justify-between text-xs font-bold text-emerald-900">
@@ -1677,28 +1712,24 @@
           </div>
         </div>` : ''}
 
-      <!-- Error Diagnostic Box -->
       ${aiError ? `
         <div class="bg-red-50 border border-red-300 rounded-2xl p-3.5 space-y-2 text-xs text-red-900">
           <div class="font-bold">⚠️ সমস্যা হয়েছে: ${esc(aiError)}</div>
-          <p class="text-[11px]">সমাধান: <strong>কী ও মডেল যাচাই</strong> বাটনে চাপ দিয়ে আপনার API Key সচল আছে কি না দেখুন, অথবা নতুন কী যুক্ত করুন। চাইলে <strong>অফলাইন টেক্সট পেস্ট</strong> মোডেও সাথে সাথে প্ল্যান বানাতে পারবেন।</p>
+          <p class="text-[11px]">সমাধান: <strong>Technical Log</strong>-এ দেখুন কোন মডেলগুলোতে কোটা বা ত্রুটি হয়েছে। সবগুলোতে কোটা শেষ হলে কিছুক্ষণ পর চেষ্টা করুন, নতুন Google প্রজেক্টের API কী যোগ করুন অথবা <strong>অফলাইন টেক্সট পেস্ট</strong> মোড ব্যবহার করুন।</p>
         </div>` : ''}
 
-      <!-- Technical Log -->
       ${aiLogs.length ? `
-        <details class="bg-slate-900 text-slate-100 rounded-2xl p-3 text-[11px]">
+        <details ${aiError ? 'open' : ''} class="bg-slate-900 text-slate-100 rounded-2xl p-3 text-[11px]">
           <summary class="cursor-pointer font-bold text-emerald-300 flex items-center justify-between">
             <span>Technical Log (${toBn(aiLogs.length)}টি এন্ট্রি)</span>
           </summary>
-          <pre class="mt-2 whitespace-pre-wrap break-all max-h-48 overflow-y-auto font-mono text-[10px]">${esc(aiLogs.join('\n'))}</pre>
+          <pre class="mt-2 whitespace-pre-wrap break-all max-h-56 overflow-y-auto font-mono text-[10px]">${esc(aiLogs.join('\n'))}</pre>
           <button id="copy-tech-log" class="mt-2 px-3 py-1 rounded bg-white/15 hover:bg-white/25 text-white text-[10px]">লগ কপি করুন</button>
         </details>` : ''}
 
-      <!-- Draft Review & Save Card -->
       ${aiDraft ? renderAIDraftCardHTML() : ''}
     `;
 
-    // Wire events
     document.getElementById('ai-model-sel').onchange = e => { state.settings.aiModel = e.target.value; saveState(); };
     document.getElementById('ai-toggle-keys').onclick = () => { showInlineKeyDrawer = !showInlineKeyDrawer; renderAITab(main); };
     document.getElementById('ai-verify-btn').onclick = () => verifyAPIKeysAndModels(main);
@@ -1748,7 +1779,6 @@
 
     const logCopyBtn = document.getElementById('copy-tech-log');
     if (logCopyBtn) logCopyBtn.onclick = () => navigator.clipboard?.writeText(aiLogs.join('\n')).then(() => toast('Technical Log কপি হয়েছে ✓'));
-
     if (aiDraft) bindAIDraftEvents(main);
   }
 
@@ -1791,8 +1821,8 @@
     document.getElementById('dr-sub').onchange = e => { aiDraft.subjectName = e.target.value.trim(); };
     document.getElementById('dr-code').onchange = e => { aiDraft.code = e.target.value.trim(); };
     document.getElementById('dr-total').onchange = e => { aiDraft.marksBreakdown = { ...(aiDraft.marksBreakdown||{}), total: clampInt(e.target.value, 10, 200, 100) }; };
-    main.querySelectorAll('input[data-dc-name]').forEach(el => el.onchange = () => { aiDraft.chapters[Number(el.dataset.dcName)].name = el.value.trim(); });
-    main.querySelectorAll('input[data-dc-grp]').forEach(el => el.onchange = () => { aiDraft.chapters[Number(el.dataset.dcGrp)].groupCode = el.value.trim(); });
+    main.querySelectorAll('input[data-dc-name]').forEach(el => el.onchange = () => { aiDraft.chapters[Number(el.dataset.dcName)].name = eValue(el); });
+    main.querySelectorAll('input[data-dc-grp]').forEach(el => el.onchange = () => { aiDraft.chapters[Number(el.dataset.dcGrp)].groupCode = eValue(el); });
     main.querySelectorAll('select[data-dc-term]').forEach(el => el.onchange = () => { aiDraft.chapters[Number(el.dataset.dcTerm)].term = Number(el.value); });
     main.querySelectorAll('input[data-dc-lec]').forEach(el => el.onchange = () => { aiDraft.chapters[Number(el.dataset.dcLec)].lectures = clampInt(el.value, 1, 50, 4); });
     main.querySelectorAll('button[data-dc-del]').forEach(el => el.onclick = () => { aiDraft.chapters.splice(Number(el.dataset.dcDel), 1); renderAITab(main); });
@@ -1829,6 +1859,7 @@
       render();
     };
   }
+  function eValue(el) { return String(el.value || '').trim(); }
 
   function addLog(msg) {
     const ts = new Date().toTimeString().slice(0, 8);
@@ -1845,7 +1876,7 @@
     const img = await new Promise((resolve, reject) => {
       const im = new Image();
       im.onload = () => resolve(im);
-      im.onerror = () => reject(new Error('ছবিটি ডিকোড করা যায়নি (HEIC বা নষ্ট ফাইল হতে পারে): ' + file.name));
+      im.onerror = () => reject(new Error('ছবিটি ডিকোড করা যায়নি: ' + file.name));
       im.src = dataUrl;
     });
     let w = img.width, h = img.height;
@@ -1865,7 +1896,7 @@
     return { name: file.name, mimeType: 'image/jpeg', base64, sizeKB: Math.round((base64.length * 0.75) / 1024) };
   }
 
-  async function fetchWithTimeout(url, options, ms = 60000) {
+  async function fetchWithTimeout(url, options, ms = 65000) {
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), ms);
     try {
@@ -1880,21 +1911,16 @@
     const res = await fetchWithTimeout(url, { method: 'GET' }, 15000);
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
-      const err = new Error(`HTTP ${res.status}: ${txt.slice(0, 180)}`);
+      const err = new Error(`HTTP ${res.status}: ${extractApiErrorMsg(txt)}`);
       err.status = res.status;
       throw err;
     }
     const data = await res.json();
-    const raw = (data.models || [])
+    const allGen = (data.models || [])
       .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => String(m.name || '').replace(/^models\//, ''))
-      .filter(n => n.startsWith('gemini-') && !/embedding|tts|imagen|veo|audio|live|aqa|robotics/i.test(n));
-    // Prefer flash models for speed & free tier quota
-    raw.sort((a, b) => {
-      const score = x => (/2\.5-flash(?!-lite)/.test(x) ? 1 : /2\.0-flash/.test(x) ? 2 : /flash/.test(x) ? 3 : /2\.5-pro/.test(x) ? 4 : /pro/.test(x) ? 5 : 9);
-      return score(a) - score(b);
-    });
-    return raw;
+      .map(m => String(m.name || '').replace(/^models\//, ''));
+    const filtered = sortAndFilterModels(allGen);
+    return { total: allGen.length, models: filtered };
   }
 
   async function verifyAPIKeysAndModels(main) {
@@ -1905,20 +1931,19 @@
     }
     aiLogs = [];
     aiError = null;
-    addLog('API কী ও উপলব্ধ মডেল যাচাই শুরু...');
-    let foundAny = false;
+    addLog('API কী ও টেক্সট/ভিশন মডেল যাচাই শুরু...');
+    let combined = [];
     for (const k of state.apiKeys) {
       try {
-        const models = await fetchModelsForKey(k.key);
-        if (models.length) {
-          k.status = `সচল (${toBn(models.length)} মডেল)`;
+        const res = await fetchModelsForKey(k.key);
+        if (res.models.length) {
+          k.status = `সচল (${toBn(res.models.length)}/${toBn(res.total)} মডেল)`;
           k.lastError = '';
-          state.discoveredModels = models;
-          foundAny = true;
-          addLog(`✓ ${k.label} (${maskKey(k.key)}): ${models.slice(0, 5).join(', ')}`);
+          combined.push(...res.models);
+          addLog(`✓ ${k.label} (${maskKey(k.key)}): মোট ${res.total}টির মধ্যে ${res.models.length}টি টেক্সট/ভিশন মডেল → ${res.models.slice(0, 6).join(', ')}`);
         } else {
-          k.status = 'মডেল পাওয়া যায়নি';
-          addLog(`⚠ ${k.label}: generateContent মডেল শূন্য`);
+          k.status = 'ব্যবহারযোগ্য মডেল নেই';
+          addLog(`⚠ ${k.label}: কোনো টেক্সট/ভিশন মডেল পাওয়া যায়নি`);
         }
       } catch (e) {
         k.status = `ত্রুটি (${e.status || 'নেট'})`;
@@ -1926,8 +1951,18 @@
         addLog(`✗ ${k.label} (${maskKey(k.key)}): ${e.message}`);
       }
     }
-    saveState();
-    toast(foundAny ? `যাচাই সম্পন্ন! সেরা মডেল: ${state.discoveredModels[0]}` : 'কোনো কী সচল পাওয়া যায়নি! Technical Log দেখুন।', foundAny ? 'ok' : 'err');
+    const cleanList = sortAndFilterModels(combined);
+    if (cleanList.length) {
+      state.discoveredModels = cleanList;
+      if (state.settings.aiModel !== 'auto' && !cleanList.includes(state.settings.aiModel)) {
+        state.settings.aiModel = 'auto';
+      }
+      saveState();
+      toast(`যাচাই সম্পন্ন! ${toBn(cleanList.length)}টি টেক্সট/ভিশন মডেল প্রস্তুত। সেরা: ${cleanList[0]}`);
+    } else {
+      saveState();
+      toast('কোনো সচল টেক্সট/ভিশন মডেল পাওয়া যায়নি! Technical Log দেখুন।', 'err');
+    }
     renderAITab(main);
   }
 
@@ -1961,7 +1996,6 @@
     renderAITab(main);
 
     try {
-      // Step 1: Compress images
       addLog(`ধাপ ১: ${aiFiles.length}টি ছবি অপটিমাইজ করা হচ্ছে...`);
       let compressed = [];
       for (const f of aiFiles) {
@@ -1976,29 +2010,33 @@
       }
       addLog(`✓ অপটিমাইজেশন শেষ: মোট ${totalKB} KB`);
 
-      // Step 2: Build candidate model list dynamically
       aiStep = 2; renderAITab(main);
       const clsName = (CLASSES.find(c => c.id === aiTargetClassId) || {}).name || 'দশম শ্রেণি';
-      let models = [];
-      if (state.settings.aiModel && state.settings.aiModel !== 'auto') models.push(state.settings.aiModel);
-      if (state.discoveredModels && state.discoveredModels.length) models.push(...state.discoveredModels);
-      else {
+
+      let discovered = sortAndFilterModels(state.discoveredModels || []);
+      if (!discovered.length) {
         try {
-          const autoModels = await fetchModelsForKey(state.apiKeys[0].key);
-          if (autoModels.length) {
-            state.discoveredModels = autoModels;
+          const autoRes = await fetchModelsForKey(state.apiKeys[0].key);
+          if (autoRes.models.length) {
+            discovered = autoRes.models;
+            state.discoveredModels = discovered;
             saveState(true);
-            models.push(...autoModels);
-            addLog(`স্বয়ংক্রিয়ভাবে ${autoModels.length}টি মডেল পাওয়া গেছে: ${autoModels.slice(0,4).join(', ')}`);
+            addLog(`স্বয়ংক্রিয়ভাবে ${discovered.length}টি টেক্সট/ভিশন মডেল পাওয়া গেছে।`);
           }
         } catch (e) {
           addLog(`ListModels ব্যর্থ (${e.message}), ফলব্যাক তালিকা ব্যবহার হবে।`);
         }
       }
-      models.push('gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-1.5-flash');
-      models = [...new Set(models)].slice(0, 6);
 
-      // Step 3: Call Gemini generateContent with Key Pool Rotation + Model Fallback
+      let models = [];
+      if (state.settings.aiModel && state.settings.aiModel !== 'auto' && isUsableTextVisionModel(state.settings.aiModel)) {
+        models.push(state.settings.aiModel);
+      }
+      if (discovered.length) models.push(...discovered);
+      else models.push('gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash');
+      models = [...new Set(models)].slice(0, 10);
+      addLog(`ধাপ ২: নির্বাচিত মডেল ক্রম (${models.length}টি): ${models.slice(0, 6).join(', ')}${models.length > 6 ? '...' : ''}`);
+
       aiStep = 3; renderAITab(main);
       const promptText = `You are a Bangladesh NCTB curriculum planner assistant for "${state.settings.schoolName}".
 Analyze all attached screenshots (table of contents, chapters, and/or marks distribution) for Class: "${clsName}", Subject: "${aiTargetSubjectName}".
@@ -2025,72 +2063,101 @@ Rules:
 
       let parsedResult = null;
       let lastErrMsg = '';
+      const deadModels = new Set(); // Models returning 404 across keys
+
       for (const kObj of state.apiKeys) {
-        let keyInvalid = false;
+        let keyAuthDead = false;
         for (const mName of models) {
-          if (keyInvalid) break;
+          if (keyAuthDead) break;
+          if (deadModels.has(mName)) continue;
+
           addLog(`চেষ্টা: ${kObj.label} (${maskKey(kObj.key)}) → ${mName}`);
           try {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(kObj.key)}`;
+            const baseBody = {
+              contents: [{ parts }],
+              generationConfig: { temperature: 0.2, maxOutputTokens: 8192, responseMimeType: 'application/json' }
+            };
             let res = await fetchWithTimeout(url, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } })
+              body: JSON.stringify(baseBody)
             }, 65000);
 
             if (res.status === 400) {
               const t400 = await res.text().catch(() => '');
+              if (/API_KEY_INVALID|API key not valid/i.test(t400)) {
+                lastErrMsg = `${kObj.label} অবৈধ API Key।`;
+                addLog(`✗ HTTP 400 (${mName}): ${extractApiErrorMsg(t400)}`);
+                keyAuthDead = true;
+                continue;
+              }
               if (/responseMimeType|JSON/i.test(t400)) {
                 addLog(`responseMimeType ছাড়াই পুনরায় চেষ্টা (${mName})...`);
                 res = await fetchWithTimeout(url, {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.2 } })
+                  body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.2, maxOutputTokens: 8192 } })
                 }, 65000);
               } else {
-                lastErrMsg = `HTTP 400 (${mName}): ${t400.slice(0, 160)}`;
+                lastErrMsg = `HTTP 400 (${mName}): ${extractApiErrorMsg(t400)}`;
                 addLog(`✗ ${lastErrMsg}`);
                 continue;
               }
             }
 
             if (res.status === 401 || res.status === 403) {
-              lastErrMsg = `HTTP ${res.status}: ${kObj.label} অনুমোদিত নয় বা নিষ্ক্রিয়।`;
+              const tAuth = await res.text().catch(() => '');
+              lastErrMsg = `HTTP ${res.status} (${kObj.label}): ${extractApiErrorMsg(tAuth)}`;
               addLog(`✗ ${lastErrMsg}`);
-              keyInvalid = true;
+              keyAuthDead = true;
               continue;
             }
             if (res.status === 429) {
-              lastErrMsg = `HTTP 429: ${kObj.label}-এর ফ্রি কোটা শেষ, পরের কী চেষ্টা করা হচ্ছে...`;
-              addLog(`✗ ${lastErrMsg}`);
-              keyInvalid = true;
+              // Do NOT skip the whole key! Quota/rate-limit is per model on Gemini API.
+              const t429 = await res.text().catch(() => '');
+              lastErrMsg = `HTTP 429 (${kObj.label} / ${mName}): ${extractApiErrorMsg(t429) || 'কোটা শেষ'}`;
+              addLog(`⚠ ${lastErrMsg} → পরের মডেল চেষ্টা হচ্ছে`);
+              await new Promise(r => setTimeout(r, 200));
               continue;
             }
-            if (res.status === 404 || res.status === 503) {
-              lastErrMsg = `HTTP ${res.status} (${mName}): মডেল অনুপলব্ধ/ব্যস্ত।`;
-              addLog(`✗ ${lastErrMsg}`);
+            if (res.status === 404) {
+              const t404 = await res.text().catch(() => '');
+              deadModels.add(mName);
+              lastErrMsg = `HTTP 404 (${mName}): মডেল অনুপলব্ধ (${extractApiErrorMsg(t404)})`;
+              addLog(`✗ ${lastErrMsg} → পরবর্তী সব কী-তে স্কিপ`);
+              continue;
+            }
+            if (res.status === 503 || res.status === 500) {
+              lastErrMsg = `HTTP ${res.status} (${mName}): সার্ভার ব্যস্ত।`;
+              addLog(`⚠ ${lastErrMsg} → পরের মডেল চেষ্টা হচ্ছে`);
               continue;
             }
             if (!res.ok) {
               const te = await res.text().catch(() => '');
-              lastErrMsg = `HTTP ${res.status}: ${te.slice(0, 160)}`;
+              lastErrMsg = `HTTP ${res.status} (${mName}): ${extractApiErrorMsg(te)}`;
               addLog(`✗ ${lastErrMsg}`);
               continue;
             }
 
             const data = await res.json();
-            const replyText = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n');
+            const replyText = (data.candidates?.[0]?.content?.parts || [])
+              .filter(p => !p.thought && typeof p.text === 'string')
+              .map(p => p.text)
+              .join('\n');
+
             if (!replyText) {
-              lastErrMsg = 'মডেল থেকে খালি উত্তর এসেছে।';
+              lastErrMsg = `${mName} থেকে খালি উত্তর এসেছে।`;
               addLog(`✗ ${lastErrMsg}`);
               continue;
             }
+
             parsedResult = extractJSONFromText(replyText);
-            kObj.status = 'সচল ✓';
+            kObj.status = `সফল (${mName})`;
             addLog(`✓ সফল! ${kObj.label} + ${mName} থেকে ${(parsedResult.chapters||[]).length}টি অধ্যায় পাওয়া গেছে।`);
             break;
           } catch (err) {
-            lastErrMsg = err.name === 'AbortError' ? 'সময়ের সীমা শেষ (৬৫ সেকেন্ড টাইমআউট)।' : (`নেটওয়ার্ক ত্রুটি: ${err.message}`);
+            lastErrMsg = err.name === 'AbortError' ? `সময়ের সীমা শেষ (${mName}, ৬৫ সেকেন্ড)।` : `নেটওয়ার্ক/পার্স ত্রুটি (${mName}): ${err.message}`;
             addLog(`✗ ${lastErrMsg}`);
           }
         }
@@ -2098,10 +2165,9 @@ Rules:
       }
 
       if (!parsedResult || !Array.isArray(parsedResult.chapters) || !parsedResult.chapters.length) {
-        throw new Error(lastErrMsg || 'কোনো কী/মডেল দিয়েই সঠিক অধ্যায় বের করা যায়নি।');
+        throw new Error(`সবগুলো কী ও ব্যবহারযোগ্য মডেলেই ব্যর্থ হয়েছে। শেষ ত্রুটি: ${lastErrMsg || 'অজানা ত্রুটি'}`);
       }
 
-      // Step 4: Prepare review card
       aiStep = 4;
       aiDraft = parsedResult;
       aiDraft.subjectName = aiDraft.subjectName || aiTargetSubjectName;
@@ -2110,7 +2176,7 @@ Rules:
     } catch (e) {
       aiError = e.message;
       addLog(`চূড়ান্ত ত্রুটি: ${e.message}`);
-      toast('বিশ্লেষণ ব্যর্থ হয়েছে। কারণটি নিচে দেখুন।', 'err');
+      toast('বিশ্লেষণ ব্যর্থ হয়েছে। নিচের Technical Log দেখুন।', 'err');
     } finally {
       aiRunning = false;
       if (aiTimerId) { clearInterval(aiTimerId); aiTimerId = null; }
@@ -2205,7 +2271,7 @@ Rules:
           <span class="text-xs font-bold text-emerald-800">${toBn(state.apiKeys.length)}/১৫</span>
         </div>
         <p class="text-[11px] text-slate-500">কীগুলো শুধুমাত্র আপনার ফোনের ব্রাউজারে (localStorage) সংরক্ষিত থাকে—GitHub কোডে কখনো লেখা হয় না।</p>
-        <input id="st-k-lbl" placeholder="লেবেল (যেমন: Key-3)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
+        <input id="st-k-lbl" placeholder="লেবেল (যেমন: Key-6)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
         <input id="st-k-val" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
         <button id="st-k-add" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ API Key যোগ করুন</button>
         <div class="space-y-1.5">
@@ -2289,7 +2355,7 @@ Rules:
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // ==================== MODALS (Signature, Holiday, New Subject) ====================
+  // ==================== MODALS ====================
   function openModal(html) {
     const root = document.getElementById('modal-root');
     root.innerHTML = `<div class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3">
@@ -2399,7 +2465,6 @@ Rules:
     };
   }
 
-  // Initial boot
   render();
 })();
 </script>
