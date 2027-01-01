@@ -1231,6 +1231,8 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${classCards || '<div class="bg-white rounded-2xl p-4 text-xs text-slate-500 border border-slate-200">রুটিন ট্যাব থেকে শ্রেণিভিত্তিক রুটিন যুক্ত করুন।</div>'}</div>
     `;
 
+    // বাগ ফিক্স: পুরনো ইন্টারভাল ক্লিয়ার করে নতুন ঘড়ি চালু (মেমোরি লিক রোধ)
+    if (clockTimerId) { clearInterval(clockTimerId); clockTimerId = null; }
     clockTimerId = setInterval(() => {
       const el = document.getElementById('live-clock');
       if (el) el.textContent = formatTimeNowBn();
@@ -1266,7 +1268,7 @@
     });
   }
 // === [END OF PART 1 — এখানে সরাসরি পার্ট ২ পেস্ট করুন] ===
-  // === [PART 2 / 2 — এখান থেকে পার্ট ১-এর ঠিক নিচে পেস্ট করুন] ===
+    // === [PART 2 / 2 — এখান থেকে পার্ট ১-এর ঠিক নিচে পেস্ট করুন] ===
 
   // ==================== SHARED MARKS DISTRIBUTION HELPERS ====================
   function buildMarksCardsHTML(sub) {
@@ -2403,6 +2405,8 @@
     const eMap = getExamDayMap();
     const allDates = getAllDates(state.settings.startDate, state.settings.endDate);
     const months = [...new Set(allDates.map(d => Number(d.split('-')[1])))];
+    // বাগ ফিক্স: শুরুর তারিখ জানুয়ারি বাদে অন্য মাসে হলে ফাঁকা প্রিভিউ এড়াতে প্রথম সচল মাস নির্বাচন
+    if (!months.includes(Number(state.ui.blankMonth))) state.ui.blankMonth = months[0] || 1;
     const mode = state.ui.blankMode || 'blank';
 
     const buildBlankHTML = (singleMonth) => {
@@ -2798,7 +2802,8 @@
                 <td class="p-1 text-center text-slate-500">${toBn(i + 1)}</td>
                 <td class="p-1"><input value="${esc(c.name)}" data-dc-name="${i}" class="w-full min-w-[130px] px-1.5 py-0.5 border border-slate-200 rounded"></td>
                 <td class="p-1"><input value="${esc(c.groupCode || 'ক')}" data-dc-grp="${i}" class="w-10 px-1 py-0.5 border border-slate-200 rounded text-center"></td>
-                <td class="p-1"><select data-dc-term="${i}" class="border border-slate-200 rounded">${[1,2,3,4].map(t => `<option value="${t}" ${Number(c.term) === t ? 'selected' : ''}>${isC10 && t === 4 ? 'রিভিশন' : toBn(t)}</option>`).join('')}</select></td>
+                <!-- বাগ ফিক্স: দশম শ্রেণির জন্য শুধু ১, ২, ৩ টার্ম অপশন দেখানো (টার্ম-৪ স্বয়ংক্রিয়ভাবে পূর্ণ বই রিভিশন) -->
+                <td class="p-1"><select data-dc-term="${i}" class="border border-slate-200 rounded">${(isC10 ? [1,2,3] : [1,2,3,4]).map(t => `<option value="${t}" ${clampInt(c.term, 1, isC10 ? 3 : 4, 1) === t ? 'selected' : ''}>${toBn(t)}</option>`).join('')}</select></td>
                 <td class="p-1"><input type="number" min="1" max="50" value="${c.lectures || 3}" data-dc-lec="${i}" class="w-11 px-1 py-0.5 border border-slate-200 rounded text-center"></td>
                 <td class="p-1 text-center"><button data-dc-del="${i}" class="text-red-600 font-bold">×</button></td>
               </tr>`).join('')}
@@ -2970,8 +2975,9 @@
     }
   }
 
+  // বাগ ফিক্স: ভাঙা Markdown URL ঠিক করে সরাসরি সঠিক Gemini API endpoint ব্যবহার
   async function fetchModelsForKey(apiKey) {
-    const url = `[https://generativelanguage.googleapis.com/v1beta/models?key=$](https://generativelanguage.googleapis.com/v1beta/models?key=$){encodeURIComponent(apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
     const res = await fetchWithTimeout(url, { method: 'GET' }, 15000);
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
@@ -3050,7 +3056,8 @@
 
         addLog(`${labelPrefix} ${kObj.label} (${maskKey(kObj.key)}) → ${mName}`);
         try {
-          const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(kObj.key)}`;
+          // বাগ ফিক্স: ভাঙা Markdown URL ঠিক করে সরাসরি সঠিক generateContent endpoint ব্যবহার
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(kObj.key)}`;
           let res = await fetchWithTimeout(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
