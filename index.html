@@ -42,7 +42,10 @@
     .bw-sheet th { background: #f2f2f2; font-weight: 700; text-align: left; }
     .bw-sheet tr { page-break-inside: avoid; }
     .bw-sheet thead { display: table-header-group; }
-    .bw-marks-row td { background: #e8e8e8 !important; font-weight: 700; font-size: 10px; }
+    .bw-marks-row td { background: #e8e8e8 !important; font-weight: 700; font-size: 10px; line-height: 1.45; }
+    .bw-sec-cell { background: #f7f7f7 !important; font-weight: 700; vertical-align: middle !important; }
+    .bw-total-row td { background: #eaeaea !important; font-weight: 700; }
+    .bw-sub-note { font-size: 9.5px; color: #333333; font-style: italic; }
     .page-break { page-break-after: always; }
     @media print {
       html, body { background: #ffffff !important; color: #000000 !important; margin: 0 !important; padding: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -50,6 +53,8 @@
       #print-mount { display: block !important; width: 100% !important; }
       .bw-sheet th { background: #eeeeee !important; }
       .bw-marks-row td { background: #e8e8e8 !important; }
+      .bw-sec-cell { background: #f7f7f7 !important; }
+      .bw-total-row td { background: #eaeaea !important; }
     }
   </style>
 </head>
@@ -119,7 +124,15 @@
     { id: 'settings', label: 'সেটিংস' }
   ];
 
-  // টেক্সট/ভিশন মডেলের কঠোর ফিল্টার (ইমেজ-জেন, অডিও, টিটিএস, এমবেডিং বাদে)
+  const MARKS_TYPES = [
+    { value: 'mcq', label: 'বহুনির্বাচনি (MCQ)' },
+    { value: 'cq', label: 'সৃজনশীল (CQ)' },
+    { value: 'short', label: 'সংক্ষিপ্ত প্রশ্ন' },
+    { value: 'written', label: 'লিখিত / নির্মিতি' },
+    { value: 'practical', label: 'ব্যবহারিক' }
+  ];
+
+  // টেক্সট/ভিশন মডেলের ফিল্টার (ইমেজ-জেন, অডিও, টিটিএস, এমবেডিং বাদে)
   function isUsableTextVisionModel(name) {
     const n = String(name || '').toLowerCase().replace(/^models\//, '').trim();
     if (!n.startsWith('gemini-')) return false;
@@ -152,102 +165,311 @@
     return uniq;
   }
 
-  // ==================== ৩-স্তরের মানবণ্টন বিশ্লেষণ ইঞ্জিন (২০ / ৫০ / ১০০ মার্ক) ====================
-  function computeScaledMarks(baseMB, targetMarks, snapCQ10) {
-    const tgt = clampInt(targetMarks, 5, 300, 100);
-    const src = {
-      cq: Math.max(0, Number(baseMB?.cq) || 0),
-      mcq: Math.max(0, Number(baseMB?.mcq) || 0),
-      short: Math.max(0, Number(baseMB?.short) || 0),
-      practical: Math.max(0, Number(baseMB?.practical) || 0)
+  // ==================== হুবহু অংশ ও আইটেমভিত্তিক মানবণ্টন ইঞ্জিন (২০ / ৫০ / ১০০ মার্ক) ====================
+  function getMarksTypeLabel(type) {
+    const t = MARKS_TYPES.find(x => x.value === type);
+    return t ? t.label : 'লিখিত / নির্মিতি';
+  }
+
+  function normalizeMarksType(raw) {
+    const s = String(raw || '').toLowerCase().trim();
+    if (/^(mcq|obj|বহুনির্বাচনি|নৈর্ব্যক্তিক)/.test(s)) return 'mcq';
+    if (/^(cq|creative|সৃজনশীল)/.test(s)) return 'cq';
+    if (/^(short|সংক্ষিপ্ত)/.test(s)) return 'short';
+    if (/^(prac|practical|ব্যবহারিক)/.test(s)) return 'practical';
+    return 'written';
+  }
+
+  function normalizeMarksItem(it, idx) {
+    return {
+      id: String(it?.id || ('mi_' + (idx + 1) + '_' + Math.random().toString(36).slice(2, 5))),
+      section: String(it?.section || 'মূল অংশ').trim() || 'মূল অংশ',
+      name: String(it?.name || 'প্রশ্ন').trim() || 'প্রশ্ন',
+      choice: String(it?.choice || '').trim(),
+      marks: Math.max(0, Math.round(Number(it?.marks) || 0)),
+      type: normalizeMarksType(it?.type)
     };
-    let srcSum = src.cq + src.mcq + src.short + src.practical;
-    if (srcSum <= 0) {
-      src.cq = 50; src.mcq = 30; src.short = 20; src.practical = 0; srcSum = 100;
-    }
-    if (tgt === srcSum) {
-      return { ...src, total: tgt };
-    }
+  }
 
-    const keys = ['cq', 'mcq', 'short', 'practical'];
-    const activeKeys = keys.filter(k => src[k] > 0);
-
-    // বাংলাদেশ বোর্ড-বান্ধব পূর্ণ CQ (১০ মার্কের গুণিতক) রাউন্ডিং
-    if (snapCQ10 && src.cq > 0 && tgt >= 20) {
-      const rawCQ = (src.cq / srcSum) * tgt;
-      const minOther = activeKeys.filter(k => k !== 'cq').length;
-      let cqVal = Math.max(10, Math.round(rawCQ / 10) * 10);
-      if (tgt === 20 && minOther > 0) cqVal = 10;
-      if (tgt === 50 && Math.abs(rawCQ - 25) < 0.01) cqVal = 30; // ৩টি পূর্ণ CQ (৩×১০ = ৩০)
-      while (cqVal > tgt - minOther && cqVal >= 10) cqVal -= 10;
-
-      if (cqVal >= 0 && cqVal <= tgt) {
-        const remTarget = tgt - cqVal;
-        const otherKeys = activeKeys.filter(k => k !== 'cq');
-        if (!otherKeys.length) {
-          return { cq: tgt, mcq: 0, short: 0, practical: 0, total: tgt };
-        }
-        const otherSum = otherKeys.reduce((s, k) => s + src[k], 0);
-        const out = { cq: cqVal, mcq: 0, short: 0, practical: 0 };
-        const fracs = [];
-        let used = cqVal;
-        otherKeys.forEach(k => {
-          const exact = (src[k] / otherSum) * remTarget;
-          const fl = Math.floor(exact);
-          out[k] = fl;
-          used += fl;
-          fracs.push({ k, rem: exact - fl });
-        });
-        fracs.sort((a, b) => b.rem - a.rem);
-        let left = tgt - used;
-        for (let i = 0; left > 0; i = (i + 1) % fracs.length) {
-          out[fracs[i].k]++;
-          left--;
-        }
-        // সংক্ষিপ্ত প্রশ্ন সাধারণত ২ মার্ক করে হয়, তাই বিজোড় হলে ১ নম্বর MCQ থেকে সমন্বয়
-        if (out.short > 0 && out.short % 2 === 1 && out.mcq >= 1) {
-          out.short++;
-          out.mcq--;
-        }
-        return { ...out, total: tgt };
+  // রেডিমেড মানবণ্টন টেমপ্লেটসমূহ (বাংলা ২য় পত্রের স্ক্রিনশট হুবহু যুক্ত)
+  function getMarksTemplates() {
+    return [
+      {
+        id: 'bangla2_ssc',
+        label: 'বাংলা ২য় পত্র (স্ক্রিনশট: ৩০+৭০)',
+        items: [
+          { id:'b2_1', section:'বহুনির্বাচনি অংশ', name:'ব্যাকরণ এবং নির্মিতি অংশের বাগধারা, বাক্য সংকোচন ও প্রবাদ-প্রবচন', choice:'৩০টি প্রশ্ন থাকবে। প্রতি প্রশ্নের নম্বর ১। সব কয়টি প্রশ্নের উত্তর দিতে হবে।', marks:30, type:'mcq' },
+          { id:'b2_2', section:'নির্মিতি অংশ', name:'অনুচ্ছেদ রচনা', choice:'২টি থেকে ১টি', marks:10, type:'written' },
+          { id:'b2_3', section:'নির্মিতি অংশ', name:'চিঠিপত্র/দরখাস্ত/মানপত্র/পত্রিকায় প্রকাশের জন্য চিঠি', choice:'২টি থেকে ১টি', marks:10, type:'written' },
+          { id:'b2_4', section:'নির্মিতি অংশ', name:'সারাংশ বা সারমর্ম', choice:'২টি থেকে ১টি', marks:10, type:'written' },
+          { id:'b2_5', section:'নির্মিতি অংশ', name:'ভাবসম্প্রসারণ', choice:'২টি থেকে ১টি', marks:10, type:'written' },
+          { id:'b2_6', section:'নির্মিতি অংশ', name:'সংবাদ প্রতিবেদন', choice:'২টি থেকে ১টি', marks:10, type:'written' },
+          { id:'b2_7', section:'নির্মিতি অংশ', name:'প্রবন্ধ/রচনা লিখন', choice:'৩টি থেকে ১টি', marks:20, type:'written' }
+        ]
+      },
+      {
+        id: 'cq_short_mcq',
+        label: 'সৃজনশীল+সংক্ষিপ্ত+MCQ (৫০+২০+৩০)',
+        items: [
+          { id:'csm_1', section:'সৃজনশীল অংশ', name:'সৃজনশীল প্রশ্ন (CQ)', choice:'প্রতি প্রশ্নের মান ১০', marks:50, type:'cq' },
+          { id:'csm_2', section:'সংক্ষিপ্ত অংশ', name:'সংক্ষিপ্ত প্রশ্ন', choice:'প্রতি প্রশ্নের মান ২', marks:20, type:'short' },
+          { id:'csm_3', section:'বহুনির্বাচনি অংশ', name:'বহুনির্বাচনি প্রশ্ন (MCQ)', choice:'প্রতি প্রশ্নের মান ১', marks:30, type:'mcq' }
+        ]
+      },
+      {
+        id: 'cq_mcq_70_30',
+        label: 'সৃজনশীল+MCQ (৭০+৩০)',
+        items: [
+          { id:'cm_1', section:'সৃজনশীল অংশ', name:'সৃজনশীল প্রশ্ন (CQ)', choice:'১১টি থেকে ৭টি (প্রতি প্রশ্ন ১০)', marks:70, type:'cq' },
+          { id:'cm_2', section:'বহুনির্বাচনি অংশ', name:'বহুনির্বাচনি প্রশ্ন (MCQ)', choice:'৩০টি প্রশ্ন (সব কয়টি × ১)', marks:30, type:'mcq' }
+        ]
+      },
+      {
+        id: 'sci_50_25_25',
+        label: 'বিজ্ঞান (৫০ CQ + ২৫ MCQ + ২৫ ব্যব.)',
+        items: [
+          { id:'sc_1', section:'সৃজনশীল অংশ', name:'সৃজনশীল প্রশ্ন (CQ)', choice:'৮টি থেকে ৫টি (প্রতি প্রশ্ন ১০)', marks:50, type:'cq' },
+          { id:'sc_2', section:'বহুনির্বাচনি অংশ', name:'বহুনির্বাচনি প্রশ্ন (MCQ)', choice:'২৫টি প্রশ্ন (সব কয়টি × ১)', marks:25, type:'mcq' },
+          { id:'sc_3', section:'ব্যবহারিক অংশ', name:'ব্যবহারিক পরীক্ষা ও খাতা', choice:'নির্ধারিত পরীক্ষণ', marks:25, type:'practical' }
+        ]
       }
+    ];
+  }
+
+  function buildItemsFromBreakdown(mb) {
+    const src = mb || { cq: 50, mcq: 30, short: 20, practical: 0, written: 0 };
+    const out = [];
+    if (Number(src.cq) > 0) {
+      const m = Math.round(Number(src.cq));
+      out.push({ id:'leg_cq', section:'সৃজনশীল অংশ', name:'সৃজনশীল প্রশ্ন (CQ)', choice: m % 10 === 0 ? `${toBn(m / 10)}টি × ১০` : '', marks:m, type:'cq' });
+    }
+    if (Number(src.written) > 0) {
+      const m = Math.round(Number(src.written));
+      out.push({ id:'leg_wr', section:'লিখিত / নির্মিতি অংশ', name:'লিখিত / নির্মিতি প্রশ্ন', choice:'', marks:m, type:'written' });
+    }
+    if (Number(src.short) > 0) {
+      const m = Math.round(Number(src.short));
+      out.push({ id:'leg_sh', section:'সংক্ষিপ্ত অংশ', name:'সংক্ষিপ্ত প্রশ্ন', choice: m % 2 === 0 ? `${toBn(m / 2)}টি × ২` : '', marks:m, type:'short' });
+    }
+    if (Number(src.mcq) > 0) {
+      const m = Math.round(Number(src.mcq));
+      out.push({ id:'leg_mcq', section:'বহুনির্বাচনি অংশ', name:'বহুনির্বাচনি প্রশ্ন (MCQ)', choice:`${toBn(m)}টি × ১`, marks:m, type:'mcq' });
+    }
+    if (Number(src.practical) > 0) {
+      const m = Math.round(Number(src.practical));
+      out.push({ id:'leg_pr', section:'ব্যবহারিক অংশ', name:'ব্যবহারিক পরীক্ষা', choice:'', marks:m, type:'practical' });
+    }
+    if (!out.length) {
+      return buildItemsFromBreakdown({ cq: 50, short: 20, mcq: 30, practical: 0 });
+    }
+    return out;
+  }
+
+  function deriveBreakdownFromItems(items) {
+    const out = { cq: 0, mcq: 0, short: 0, written: 0, practical: 0, total: 0 };
+    (items || []).forEach(it => {
+      const m = Math.max(0, Math.round(Number(it?.marks) || 0));
+      const t = normalizeMarksType(it?.type);
+      out[t] = (out[t] || 0) + m;
+      out.total += m;
+    });
+    return out;
+  }
+
+  function getBaseMarksItems(sub) {
+    if (sub && Array.isArray(sub.marksItems) && sub.marksItems.length) {
+      return sub.marksItems.map((it, i) => normalizeMarksItem(it, i));
+    }
+    return buildItemsFromBreakdown(sub?.marksBreakdown);
+  }
+
+  function syncSubjectBreakdown(sub) {
+    if (!sub) return;
+    sub.marksItems = getBaseMarksItems(sub);
+    sub.marksBreakdown = deriveBreakdownFromItems(sub.marksItems);
+  }
+
+  function adaptChoiceCount(choice, origMarks, newMarks, type) {
+    const ch = String(choice || '').trim();
+    if (!ch || origMarks === newMarks || newMarks <= 0) return ch;
+    if (type === 'mcq') {
+      const origBn = toBn(origMarks);
+      const newBn = toBn(newMarks);
+      if (ch.includes(`${origBn}টি`)) return ch.replace(`${origBn}টি`, `${newBn}টি`);
+      if (ch.includes(`${origMarks}টি`)) return ch.replace(`${origMarks}টি`, `${newBn}টি`);
+      return `${newBn}টি প্রশ্ন (প্রতিটির মান ১)`;
+    }
+    if (type === 'cq') {
+      if (newMarks % 10 === 0 && origMarks % 10 === 0) {
+        const origCnt = toBn(origMarks / 10);
+        const newCnt = toBn(newMarks / 10);
+        if (ch.includes(`থেকে ${origCnt}টি`)) return ch.replace(`থেকে ${origCnt}টি`, `থেকে ${newCnt}টি`);
+        if (/^[০-৯\d]+টি\s*[×x]\s*[০-৯\d]+$/i.test(ch)) return `${newCnt}টি × ১০`;
+        return `${newCnt}টি × ১০`;
+      }
+      return ch;
+    }
+    if (type === 'short') {
+      if (newMarks % 2 === 0 && origMarks % 2 === 0) {
+        return `${toBn(newMarks / 2)}টি × ২`;
+      }
+      return ch;
+    }
+    return ch;
+  }
+
+  // আইটেমভিত্তিক সঠিক স্কেলিং (CQ না থাকলে হুবহু আনুপাতিক — বাংলা ২য়: ৩০,১০,১০,১০,১০,১০,২০ → ১৫,৫,৫,৫,৫,৫,১০ ও ৬,২,২,২,২,২,৪)
+  function scaleMarksItems(baseItems, targetMarks, snapCQ10) {
+    const clean = (Array.isArray(baseItems) && baseItems.length)
+      ? baseItems.map((it, i) => normalizeMarksItem(it, i))
+      : buildItemsFromBreakdown(null);
+    const active = clean.filter(it => it.marks > 0);
+    if (!active.length) return clean.map(it => ({ ...it }));
+    const srcSum = active.reduce((s, it) => s + it.marks, 0);
+    const tgt = clampInt(targetMarks, 5, 300, srcSum || 100);
+    if (tgt === srcSum) return active.map(it => ({ ...it }));
+
+    const cqItems = active.filter(it => it.type === 'cq');
+    const hasWrittenNonCQ = active.some(it => it.type === 'written');
+    const nonCqItems = active.filter(it => it.type !== 'cq');
+
+    // বাংলাদেশ বোর্ড-বান্ধব পূর্ণ CQ (১০-এর গুণিতক) — শুধুমাত্র CQ নির্ভর বিষয়ের জন্য
+    if (snapCQ10 && cqItems.length === 1 && !hasWrittenNonCQ && tgt >= 20) {
+      const cqItem = cqItems[0];
+      const rawCQ = (cqItem.marks / srcSum) * tgt;
+      let cqVal = Math.max(10, Math.round(rawCQ / 10) * 10);
+      if (tgt === 20 && nonCqItems.length > 0) cqVal = 10;
+      if (tgt === 50 && Math.abs(rawCQ - 25) < 0.01) cqVal = 30;
+      while (cqVal > tgt - nonCqItems.length && cqVal >= 10) cqVal -= 10;
+
+      const out = active.map(it => ({ ...it }));
+      const cqTargetObj = out.find(it => it.id === cqItem.id);
+      cqTargetObj.marks = cqVal;
+      cqTargetObj.choice = adaptChoiceCount(cqItem.choice, cqItem.marks, cqVal, 'cq');
+
+      if (!nonCqItems.length) {
+        cqTargetObj.marks = tgt;
+        return [cqTargetObj];
+      }
+      const remTarget = tgt - cqVal;
+      const otherSum = nonCqItems.reduce((s, it) => s + it.marks, 0);
+      const fracs = [];
+      let used = cqVal;
+      nonCqItems.forEach(src => {
+        const dst = out.find(it => it.id === src.id);
+        const exact = (src.marks / otherSum) * remTarget;
+        const fl = Math.floor(exact);
+        dst.marks = fl;
+        used += fl;
+        fracs.push({ dst, rem: exact - fl });
+      });
+      fracs.sort((a, b) => b.rem - a.rem);
+      let left = tgt - used;
+      for (let i = 0; left > 0; i = (i + 1) % fracs.length) {
+        fracs[i].dst.marks++;
+        left--;
+      }
+      const shObj = out.find(it => it.type === 'short');
+      const mcqObj = out.find(it => it.type === 'mcq');
+      if (shObj && mcqObj && shObj.marks > 0 && shObj.marks % 2 === 1 && mcqObj.marks >= 1) {
+        shObj.marks++;
+        mcqObj.marks--;
+      }
+      out.forEach(dst => {
+        const orig = active.find(x => x.id === dst.id);
+        if (orig && orig.id !== cqItem.id) dst.choice = adaptChoiceCount(orig.choice, orig.marks, dst.marks, orig.type);
+      });
+      return out;
     }
 
-    // সঠিক আনুপাতিক (Largest Remainder Method)
-    const out = { cq: 0, mcq: 0, short: 0, practical: 0 };
+    // সঠিক আনুপাতিক (Largest Remainder Method) — বাংলা ২য় পত্র ও লিখিত আইটেমের জন্য
+    const out = active.map(it => ({ ...it }));
     const fracs = [];
     let used = 0;
-    activeKeys.forEach(k => {
-      const exact = (src[k] / srcSum) * tgt;
+    out.forEach((dst, i) => {
+      const exact = (active[i].marks / srcSum) * tgt;
       const fl = Math.floor(exact);
-      out[k] = fl;
+      dst.marks = fl;
       used += fl;
-      fracs.push({ k, rem: exact - fl });
+      fracs.push({ dst, rem: exact - fl });
     });
     fracs.sort((a, b) => b.rem - a.rem);
     let left = tgt - used;
     for (let i = 0; left > 0; i = (i + 1) % fracs.length) {
-      out[fracs[i].k]++;
+      fracs[i].dst.marks++;
       left--;
     }
-    return { ...out, total: tgt };
+    out.forEach((dst, i) => {
+      dst.choice = adaptChoiceCount(active[i].choice, active[i].marks, dst.marks, active[i].type);
+    });
+    return out;
+  }
+
+  function groupItemsBySection(items) {
+    const map = {};
+    const order = [];
+    (items || []).forEach(it => {
+      const sec = String(it?.section || 'মূল অংশ').trim() || 'মূল অংশ';
+      if (!map[sec]) {
+        map[sec] = { section: sec, subtotal: 0, items: [] };
+        order.push(map[sec]);
+      }
+      const m = Math.max(0, Math.round(Number(it?.marks) || 0));
+      map[sec].items.push(it);
+      map[sec].subtotal += m;
+    });
+    return order;
+  }
+
+  function computeScaledMarks(baseMB, targetMarks, snapCQ10) {
+    const baseItems = buildItemsFromBreakdown(baseMB);
+    const scaled = scaleMarksItems(baseItems, targetMarks, snapCQ10);
+    return deriveBreakdownFromItems(scaled);
   }
 
   // tier: 'chapter' (২০) | 'model' (৫০) | 'term' (১০০)
-  function getSubjectMarksTier(sub, tier) {
-    const base = sub?.marksBreakdown || { cq: 50, mcq: 30, short: 20, practical: 0, total: 100 };
-    const defaultTotal = tier === 'chapter' ? 20 : (tier === 'model' ? 50 : (Number(base.total) || 100));
+  function getSubjectMarksItemsTier(sub, tier) {
+    const baseItems = getBaseMarksItems(sub);
+    const baseSum = baseItems.reduce((s, it) => s + it.marks, 0) || 100;
+    const defaultTotal = tier === 'chapter' ? 20 : (tier === 'model' ? 50 : baseSum);
     const custom = sub?.examMarks && sub.examMarks[tier];
-    if (custom && (Number(custom.cq) + Number(custom.mcq) + Number(custom.short) + Number(custom.practical)) > 0) {
-      const cq = Math.max(0, Number(custom.cq) || 0);
-      const mcq = Math.max(0, Number(custom.mcq) || 0);
-      const sh = Math.max(0, Number(custom.short) || 0);
-      const pr = Math.max(0, Number(custom.practical) || 0);
-      return { cq, mcq, short: sh, practical: pr, total: cq + mcq + sh + pr, isCustom: true, note: custom.note || '' };
+
+    if (custom && Array.isArray(custom.items) && custom.items.length) {
+      const items = custom.items.map((it, i) => normalizeMarksItem(it, i));
+      const breakdown = deriveBreakdownFromItems(items);
+      if (breakdown.total > 0) {
+        return { items, breakdown, total: breakdown.total, isCustom: true, note: custom.note || '' };
+      }
     }
+    if (custom && !Array.isArray(custom.items) && (Number(custom.cq) + Number(custom.mcq) + Number(custom.short) + Number(custom.written) + Number(custom.practical)) > 0) {
+      const legacyItems = buildItemsFromBreakdown(custom);
+      const breakdown = deriveBreakdownFromItems(legacyItems);
+      return { items: legacyItems, breakdown, total: breakdown.total, isCustom: true, note: custom.note || '' };
+    }
+
     const snap = sub?.snapCQ10 !== false;
-    const scaled = computeScaledMarks(base, defaultTotal, snap);
-    return { ...scaled, isCustom: false, note: '' };
+    const items = (tier === 'term') ? baseItems.map(it => ({ ...it })) : scaleMarksItems(baseItems, defaultTotal, snap);
+    const breakdown = deriveBreakdownFromItems(items);
+    return { items, breakdown, total: breakdown.total, isCustom: false, note: custom?.note || '' };
+  }
+
+  function getSubjectMarksTier(sub, tier) {
+    const t = getSubjectMarksItemsTier(sub, tier);
+    return { ...t.breakdown, isCustom: t.isCustom, note: t.note, items: t.items };
+  }
+
+  // নির্দিষ্ট মডেল পরীক্ষার (১/২/৩/৪) নিজস্ব আইটেমভিত্তিক মানবণ্টন থাকলে সেটি, নাহলে সাবজেক্টের ৫০-মার্কের মানবণ্টন
+  function getModelMarksItems(sub, modelNo) {
+    const mc = (sub?.modelConfigs || []).find(x => Number(x.modelNo) === Number(modelNo));
+    if (mc && Array.isArray(mc.customItems) && mc.customItems.length) {
+      const active = mc.customItems.map((it, i) => normalizeMarksItem(it, i)).filter(it => it.marks > 0);
+      const breakdown = deriveBreakdownFromItems(active);
+      if (breakdown.total > 0) {
+        return { items: active, breakdown, total: breakdown.total, isCustom: true, isPerModel: true, note: mc.discussion || '' };
+      }
+    }
+    const md = getSubjectMarksItemsTier(sub, 'model');
+    return { ...md, isPerModel: false };
   }
 
   function formatMarksLine(mb) {
@@ -256,6 +478,7 @@
       const qCnt = mb.cq % 10 === 0 ? ` (${toBn(mb.cq / 10)}×১০)` : '';
       parts.push(`সৃজনশীল ${toBn(mb.cq)}${qCnt}`);
     }
+    if (mb.written > 0) parts.push(`লিখিত/নির্মিতি ${toBn(mb.written)}`);
     if (mb.short > 0) {
       const qCnt = mb.short % 2 === 0 ? ` (${toBn(mb.short / 2)}×২)` : '';
       parts.push(`সংক্ষিপ্ত ${toBn(mb.short)}${qCnt}`);
@@ -265,9 +488,29 @@
     return `${parts.join(' + ')} = ${toBn(mb.total)} মার্ক`;
   }
 
+  function formatMarksItemsLine(items) {
+    const groups = groupItemsBySection(items);
+    if (!groups.length) return '—';
+    const total = groups.reduce((s, g) => s + g.subtotal, 0);
+    const secStr = groups.map(g => {
+      if (g.items.length === 1) {
+        return `${g.section}: ${toBn(g.subtotal)}`;
+      }
+      const subParts = g.items.map(it => `${it.name} ${toBn(it.marks)}`).join(' + ');
+      return `${g.section} ${toBn(g.subtotal)} [${subParts}]`;
+    }).join(' | ');
+    return `${secStr} = মোট ${toBn(total)} মার্ক`;
+  }
+
+  function formatMarksLineForModel(sub, modelNo) {
+    const md = getModelMarksItems(sub, modelNo);
+    return formatMarksItemsLine(md.items);
+  }
+
   function formatMarksCompact(mb) {
     const parts = [];
     if (mb.cq > 0) parts.push(`CQ ${toBn(mb.cq)}`);
+    if (mb.written > 0) parts.push(`লিখিত ${toBn(mb.written)}`);
     if (mb.short > 0) parts.push(`সংক্ষিপ্ত ${toBn(mb.short)}`);
     if (mb.mcq > 0) parts.push(`MCQ ${toBn(mb.mcq)}`);
     if (mb.practical > 0) parts.push(`ব্যব. ${toBn(mb.practical)}`);
@@ -395,7 +638,6 @@
   }
 
   function getDefaultSubjects() {
-    // দশম শ্রেণি সাধারণ গণিত: প্রাক-নির্বাচনীর আগেই (টার্ম ১, ২ ও ৩) সম্পূর্ণ ১৭ অধ্যায় শেষ! টার্ম-৪ = সম্পূর্ণ বই রিভিশন + টেস্ট পরীক্ষা।
     const math10 = {
       id: 'sub_c10_math',
       classId: 'c10',
@@ -404,7 +646,8 @@
       teacher: 'বদিউজ্জামান স্যার',
       fullBookBeforeTerm3: true,
       snapCQ10: true,
-      marksBreakdown: { cq: 50, mcq: 30, short: 20, practical: 0, total: 100 },
+      marksBreakdown: { cq: 50, mcq: 30, short: 20, written: 0, practical: 0, total: 100 },
+      marksItems: buildItemsFromBreakdown({ cq: 50, short: 20, mcq: 30, practical: 0 }),
       examMarks: {},
       groups: [
         { id:'g1', code:'ক', name:'বীজগণিত', desc:'বাস্তব সংখ্যা, সেট, রাশি, সূচক, লগ, সমীকরণ, অনুপাত ও ধারা' },
@@ -413,21 +656,18 @@
         { id:'g4', code:'ঘ', name:'পরিসংখ্যান', desc:'গড়, মধ্যক, প্রচুরক, অজিভ ও গণসংখ্যা বহুভুজ' }
       ],
       chapters: [
-        // টার্ম-১ (প্রথম সাময়িকের আগে — ৬টি অধ্যায়)
         { id:'ch1',  num:1,  name:'বাস্তব সংখ্যা', groupCode:'ক', term:1, hard:false, lectures:5, ct:1, concept:'মূলদ, অমূলদ ও দশমিক ভগ্নাংশ', chExamDone:false },
         { id:'ch2',  num:2,  name:'সেট ও ফাংশন', groupCode:'ক', term:1, hard:false, lectures:6, ct:1, concept:'ভেনচিত্র, ডোমেইন ও রেঞ্জ', chExamDone:false },
         { id:'ch3',  num:3,  name:'বীজগাণিতিক রাশি', groupCode:'ক', term:1, hard:true,  lectures:8, ct:2, concept:'বর্গ, ঘন, উৎপাদক ও ভাগশেষ উপপাদ্য', chExamDone:false },
         { id:'ch6',  num:6,  name:'রেখা, কোণ ও ত্রিভুজ', groupCode:'খ', term:1, hard:false, lectures:6, ct:1, concept:'মৌলিক উপপাদ্য ও সর্বসমতা', chExamDone:false },
         { id:'ch7',  num:7,  name:'ব্যবহারিক জ্যামিতি', groupCode:'খ', term:1, hard:false, lectures:6, ct:1, concept:'ত্রিভুজ ও চতুর্ভুজ অঙ্কন', chExamDone:false },
         { id:'ch9',  num:9,  name:'ত্রিকোণমিতিক অনুপাত', groupCode:'গ', term:1, hard:true,  lectures:8, ct:2, concept:'sin, cos, tan মান ও অভেদ', chExamDone:false },
-        // টার্ম-২ (অর্ধবার্ষিক পরীক্ষার আগে — ৬টি অধ্যায়)
         { id:'ch4',  num:4,  name:'সূচক ও লগারিদম', groupCode:'ক', term:2, hard:true,  lectures:7, ct:1, concept:'সূচক ও লগের সূত্র প্রয়োগ', chExamDone:false },
         { id:'ch5',  num:5,  name:'এক চলকবিশিষ্ট সমীকরণ', groupCode:'ক', term:2, hard:false, lectures:5, ct:1, concept:'সমীকরণ গঠন ও সমাধান', chExamDone:false },
         { id:'ch11', num:11, name:'বীজগাণিতিক অনুপাত ও সমানুপাত', groupCode:'ক', term:2, hard:true,  lectures:7, ct:1, concept:'যোজন-বিয়োজন ও সমানুপাত', chExamDone:false },
         { id:'ch8',  num:8,  name:'বৃত্ত', groupCode:'খ', term:2, hard:true,  lectures:8, ct:2, concept:'জ্যা, স্পর্শক ও বৃত্তস্থ কোণ', chExamDone:false },
         { id:'ch14', num:14, name:'অনুপাত, সদৃশতা ও প্রতিসমতা', groupCode:'খ', term:2, hard:false, lectures:5, ct:1, concept:'সদৃশ ত্রিভুজ ও উপপাদ্য', chExamDone:false },
         { id:'ch10', num:10, name:'দূরত্ব ও উচ্চতা', groupCode:'গ', term:2, hard:false, lectures:5, ct:1, concept:'উন্নতি ও অবনতি কোণ', chExamDone:false },
-        // টার্ম-৩ (প্রাক-নির্বাচনীর আগে শেষ ৫টি অধ্যায় — সম্পূর্ণ বই শেষ!)
         { id:'ch12', num:12, name:'দুই চলকবিশিষ্ট সরল সহসমীকরণ', groupCode:'ক', term:3, hard:false, lectures:6, ct:1, concept:'প্রতিস্থাপন, অপনয়ন ও লেখচিত্র', chExamDone:false },
         { id:'ch13', num:13, name:'সসীম ধারা', groupCode:'ক', term:3, hard:false, lectures:6, ct:1, concept:'সমান্তর ও গুণোত্তর ধারা', chExamDone:false },
         { id:'ch15', num:15, name:'ক্ষেত্রফল সম্পর্কিত উপপাদ্য ও সম্পাদ্য', groupCode:'খ', term:3, hard:false, lectures:5, ct:1, concept:'পিথাগোরাস ও ক্ষেত্রফল', chExamDone:false },
@@ -435,10 +675,48 @@
         { id:'ch17', num:17, name:'পরিসংখ্যান', groupCode:'ঘ', term:3, hard:false, lectures:6, ct:1, concept:'গড়, মধ্যক, প্রচুরক ও লেখচিত্র', chExamDone:false }
       ],
       modelConfigs: [
-        { modelNo:1, mode:'first-half', chFrom:1, chTo:3, marks:50, discussion:'টার্ম-১ এর ১ম অর্ধেক অধ্যায়সমূহের ওপর মধ্যবর্তী মডেল-১।' },
-        { modelNo:2, mode:'first-half', chFrom:4, chTo:8, marks:50, discussion:'টার্ম-২ এর ১ম অর্ধেক অধ্যায়সমূহের ওপর মধ্যবর্তী মডেল-২।' },
-        { modelNo:3, mode:'first-half', chFrom:12, chTo:15, marks:50, discussion:'টার্ম-৩ (প্রাক-নির্বাচনী) এর ১ম অর্ধেক অধ্যায়সমূহের ওপর মডেল-৩।' },
-        { modelNo:4, mode:'full-term', chFrom:1, chTo:17, marks:50, discussion:'টেস্ট প্রস্তুতি: সম্পূর্ণ ১৭ অধ্যায়ের ওপর পূর্ণাঙ্গ রিভিশন মডেল-৪।' }
+        { modelNo:1, mode:'first-half', chFrom:1, chTo:3, marks:50, discussion:'টার্ম-১ এর ১ম অর্ধেক অধ্যায়সমূহের ওপর মধ্যবর্তী মডেল-১।', customItems:null },
+        { modelNo:2, mode:'first-half', chFrom:4, chTo:8, marks:50, discussion:'টার্ম-২ এর ১ম অর্ধেক অধ্যায়সমূহের ওপর মধ্যবর্তী মডেল-২।', customItems:null },
+        { modelNo:3, mode:'first-half', chFrom:12, chTo:15, marks:50, discussion:'টার্ম-৩ (প্রাক-নির্বাচনী) এর ১ম অর্ধেক অধ্যায়সমূহের ওপর মডেল-৩।', customItems:null },
+        { modelNo:4, mode:'full-term', chFrom:1, chTo:17, marks:50, discussion:'টেস্ট প্রস্তুতি: সম্পূর্ণ ১৭ অধ্যায়ের ওপর পূর্ণাঙ্গ রিভিশন মডেল-৪।', customItems:null }
+      ],
+      logs: {}
+    };
+
+    const b2Items = JSON.parse(JSON.stringify(getMarksTemplates()[0].items));
+    const bangla2_10 = {
+      id: 'sub_c10_bangla2',
+      classId: 'c10',
+      name: 'বাংলা ২য় পত্র',
+      code: '102',
+      teacher: 'নাজমা ম্যাডাম',
+      fullBookBeforeTerm3: true,
+      snapCQ10: true,
+      marksItems: b2Items,
+      marksBreakdown: deriveBreakdownFromItems(b2Items),
+      examMarks: {},
+      groups: [
+        { id:'bg1', code:'ক', name:'ব্যাকরণ ও বাগধারা-প্রবাদ (MCQ)', desc:'ব্যাকরণ ও নির্মিতি অংশের বহুনির্বাচনি ৩০ নম্বর' },
+        { id:'bg2', code:'খ', name:'নির্মিতি অংশ (লিখিত ৭০)', desc:'অনুচ্ছেদ, চিঠিপত্র, সারাংশ, ভাবসম্প্রসারণ, প্রতিবেদন ও প্রবন্ধ' }
+      ],
+      chapters: [
+        { id:'b2_ch1', num:1, name:'ভাষা ও বাংলা ব্যাকরণ, ধ্বনি ও বর্ণ', groupCode:'ক', term:1, hard:false, lectures:5, ct:1, concept:'MCQ প্রস্তুতি', chExamDone:false },
+        { id:'b2_ch2', num:2, name:'সন্ধি, শব্দ ও পদ প্রকরণ', groupCode:'ক', term:1, hard:true, lectures:6, ct:1, concept:'MCQ প্রস্তুতি', chExamDone:false },
+        { id:'b2_ch3', num:3, name:'অনুচ্ছেদ রচনা', groupCode:'খ', term:1, hard:false, lectures:4, ct:1, concept:'নির্মিতি: ১০ নম্বর (২টি থেকে ১টি)', chExamDone:false },
+        { id:'b2_ch4', num:4, name:'চিঠিপত্র / দরখাস্ত / মানপত্র / পত্রিকায় প্রকাশের চিঠি', groupCode:'খ', term:1, hard:false, lectures:5, ct:1, concept:'নির্মিতি: ১০ নম্বর (২টি থেকে ১টি)', chExamDone:false },
+        { id:'b2_ch5', num:5, name:'উপসর্গ, প্রত্যয় ও সমাস', groupCode:'ক', term:2, hard:true, lectures:7, ct:2, concept:'MCQ প্রস্তুতি', chExamDone:false },
+        { id:'b2_ch6', num:6, name:'কারক, বিভক্তি ও বাক্য প্রকরণ', groupCode:'ক', term:2, hard:true, lectures:6, ct:1, concept:'MCQ প্রস্তুতি', chExamDone:false },
+        { id:'b2_ch7', num:7, name:'সারাংশ বা সারমর্ম', groupCode:'খ', term:2, hard:false, lectures:4, ct:1, concept:'নির্মিতি: ১০ নম্বর (২টি থেকে ১টি)', chExamDone:false },
+        { id:'b2_ch8', num:8, name:'ভাবসম্প্রসারণ', groupCode:'খ', term:2, hard:false, lectures:4, ct:1, concept:'নির্মিতি: ১০ নম্বর (২টি থেকে ১টি)', chExamDone:false },
+        { id:'b2_ch9', num:9, name:'বাগধারা, বাক্য সংকোচন ও প্রবাদ-প্রবচন', groupCode:'ক', term:3, hard:false, lectures:5, ct:1, concept:'MCQ প্রস্তুতি', chExamDone:false },
+        { id:'b2_ch10', num:10, name:'সংবাদ প্রতিবেদন', groupCode:'খ', term:3, hard:false, lectures:4, ct:1, concept:'নির্মিতি: ১০ নম্বর (২টি থেকে ১টি)', chExamDone:false },
+        { id:'b2_ch11', num:11, name:'প্রবন্ধ / রচনা লিখন', groupCode:'খ', term:3, hard:true, lectures:6, ct:1, concept:'নির্মিতি: ২০ নম্বর (৩টি থেকে ১টি)', chExamDone:false }
+      ],
+      modelConfigs: [
+        { modelNo:1, mode:'first-half', chFrom:1, chTo:4, marks:50, discussion:'মডেল-১: ব্যাকরণ MCQ ও অনুচ্ছেদ-চিঠিপত্র যাচাই।', customItems:null },
+        { modelNo:2, mode:'first-half', chFrom:5, chTo:8, marks:50, discussion:'মডেল-২: সমাস-কারক MCQ ও সারাংশ-ভাবসম্প্রসারণ যাচাই।', customItems:null },
+        { modelNo:3, mode:'first-half', chFrom:9, chTo:11, marks:50, discussion:'মডেল-৩: বাগধারা-প্রবাদ MCQ ও প্রতিবেদন-রচনা যাচাই।', customItems:null },
+        { modelNo:4, mode:'full-term', chFrom:1, chTo:11, marks:50, discussion:'টেস্ট প্রস্তুতি: সম্পূর্ণ বই ৩০+৭০ কাঠামোর ৫০ মার্ক মডেল-৪।', customItems:null }
       ],
       logs: {}
     };
@@ -451,7 +729,8 @@
       teacher: 'রহিম স্যার',
       fullBookBeforeTerm3: false,
       snapCQ10: true,
-      marksBreakdown: { cq: 60, mcq: 20, short: 20, practical: 0, total: 100 },
+      marksBreakdown: { cq: 60, mcq: 20, short: 20, written: 0, practical: 0, total: 100 },
+      marksItems: buildItemsFromBreakdown({ cq: 60, short: 20, mcq: 20, practical: 0 }),
       examMarks: {},
       groups: [
         { id:'g1', code:'ক', name:'পাটিগণিত', desc:'গুণ, ভাগ, চার প্রক্রিয়া, ল.সা.গু, গ.সা.গু ও ভগ্নাংশ' },
@@ -466,15 +745,15 @@
         { id:'m5_6', num:6, name:'জ্যামিতি, পরিমাপ ও উপাত্ত বিন্যস্তকরণ', groupCode:'খ', term:4, hard:false, lectures:14, ct:1, concept:'চতুর্ভুজ, বৃত্ত, ক্ষেত্রফল ও স্তম্ভলেখ', chExamDone:false }
       ],
       modelConfigs: [
-        { modelNo:1, mode:'first-half', chFrom:1, chTo:1, marks:50, discussion:'টার্ম-১ এর ১ম অর্ধেক যাচাই।' },
-        { modelNo:2, mode:'first-half', chFrom:3, chTo:3, marks:50, discussion:'টার্ম-২ এর ১ম অর্ধেক যাচাই।' },
-        { modelNo:3, mode:'first-half', chFrom:4, chTo:4, marks:50, discussion:'টার্ম-৩ এর ১ম অর্ধেক যাচাই।' },
-        { modelNo:4, mode:'first-half', chFrom:5, chTo:5, marks:50, discussion:'টার্ম-৪ এর ১ম অর্ধেক যাচাই।' }
+        { modelNo:1, mode:'first-half', chFrom:1, chTo:1, marks:50, discussion:'টার্ম-১ এর ১ম অর্ধেক যাচাই।', customItems:null },
+        { modelNo:2, mode:'first-half', chFrom:3, chTo:3, marks:50, discussion:'টার্ম-২ এর ১ম অর্ধেক যাচাই।', customItems:null },
+        { modelNo:3, mode:'first-half', chFrom:4, chTo:4, marks:50, discussion:'টার্ম-৩ এর ১ম অর্ধেক যাচাই।', customItems:null },
+        { modelNo:4, mode:'first-half', chFrom:5, chTo:5, marks:50, discussion:'টার্ম-৪ এর ১ম অর্ধেক যাচাই।', customItems:null }
       ],
       logs: {}
     };
 
-    return [math10, math5];
+    return [math10, bangla2_10, math5];
   }
 
   function getDefaultRoutines() {
@@ -482,7 +761,7 @@
     WORKING_DOWS.forEach(d => {
       c10[d] = {
         p1: { subjectName:'সাধারণ গণিত', teacher:'বদিউজ্জামান স্যার', room:'কক্ষ-১০' },
-        p2: { subjectName:'বাংলা ১ম পত্র', teacher:'নাজমা ম্যাডাম', room:'কক্ষ-১০' },
+        p2: { subjectName:'বাংলা ২য় পত্র', teacher:'নাজমা ম্যাডাম', room:'কক্ষ-১০' },
         p3: { subjectName:'ইংরেজি ১ম পত্র', teacher:'কামরুল স্যার', room:'কক্ষ-১০' },
         p4: { subjectName:'পদার্থবিজ্ঞান', teacher:'তারিক স্যার', room:'কক্ষ-১০' },
         p5: { subjectName:'রসায়ন', teacher:'সালমা ম্যাডাম', room:'কক্ষ-১০' },
@@ -501,7 +780,7 @@
 
   function createDefaultState() {
     return {
-      version: 5,
+      version: 6,
       settings: {
         schoolName: SCHOOL_DEFAULT,
         address: ADDRESS_DEFAULT,
@@ -595,16 +874,29 @@
       if (Array.isArray(p.periods) && p.periods.length) base.periods = p.periods;
       if (p.routines && typeof p.routines === 'object') base.routines = p.routines;
       if (Array.isArray(p.subjects) && p.subjects.length) {
-        base.subjects = p.subjects.map(s => ({
-          ...s,
-          fullBookBeforeTerm3: s.fullBookBeforeTerm3 !== undefined ? Boolean(s.fullBookBeforeTerm3) : (s.classId === 'c10'),
-          snapCQ10: s.snapCQ10 !== undefined ? Boolean(s.snapCQ10) : true,
-          examMarks: (s.examMarks && typeof s.examMarks === 'object') ? s.examMarks : {},
-          marksBreakdown: s.marksBreakdown || { cq: 50, mcq: 30, short: 20, practical: 0, total: 100 },
-          modelConfigs: Array.isArray(s.modelConfigs) && s.modelConfigs.length === 4
-            ? s.modelConfigs.map((mc, i) => ({ mode: mc.mode || (s.classId === 'c10' && i === 3 ? 'full-term' : 'first-half'), ...mc, modelNo: mc.modelNo || (i + 1) }))
-            : [1,2,3,4].map(n => ({ modelNo:n, mode:(s.classId === 'c10' && n === 4 ? 'full-term' : 'first-half'), chFrom:1, chTo:1, marks:50, discussion:`টার্ম-${toBn(n)} মডেল।` }))
-        }));
+        base.subjects = p.subjects.map(s => {
+          const items = (Array.isArray(s.marksItems) && s.marksItems.length)
+            ? s.marksItems.map((it, idx) => normalizeMarksItem(it, idx))
+            : buildItemsFromBreakdown(s.marksBreakdown);
+          return {
+            ...s,
+            fullBookBeforeTerm3: s.fullBookBeforeTerm3 !== undefined ? Boolean(s.fullBookBeforeTerm3) : (s.classId === 'c10'),
+            snapCQ10: s.snapCQ10 !== undefined ? Boolean(s.snapCQ10) : true,
+            marksItems: items,
+            marksBreakdown: deriveBreakdownFromItems(items),
+            examMarks: (s.examMarks && typeof s.examMarks === 'object') ? s.examMarks : {},
+            modelConfigs: Array.isArray(s.modelConfigs) && s.modelConfigs.length === 4
+              ? s.modelConfigs.map((mc, i) => ({
+                  ...mc,
+                  modelNo: mc.modelNo || (i + 1),
+                  mode: mc.mode || (s.classId === 'c10' && i === 3 ? 'full-term' : 'first-half'),
+                  customItems: (Array.isArray(mc.customItems) && mc.customItems.length)
+                    ? mc.customItems.map((it, idx) => normalizeMarksItem(it, idx))
+                    : null
+                }))
+              : [1,2,3,4].map(n => ({ modelNo:n, mode:(s.classId === 'c10' && n === 4 ? 'full-term' : 'first-half'), chFrom:1, chTo:1, marks:50, discussion:`টার্ম-${toBn(n)} মডেল।`, customItems:null }))
+          };
+        });
       }
 
       if (Array.isArray(p.apiKeys)) {
@@ -711,6 +1003,8 @@
     } catch (_) {}
     return String(rawText || '').replace(/\s+/g, ' ').slice(0, 160);
   }
+// === [END OF PART 1 / 3 — এখানে পার্ট ২ পেস্ট করুন] ===
+    // === [PART 2 / 3 — এখানে পার্ট ১-এর ঠিক নিচে পেস্ট করুন] ===
 
   // ==================== HOLIDAY & CALENDAR ENGINE ====================
   function getHolidayMap() {
@@ -833,7 +1127,6 @@
     return true;
   }
 
-  // বিভাগভিত্তিক সমান বণ্টন: termCount = 3 (দশম শ্রেণি: প্রাক-নির্বাচনীর আগেই সম্পূর্ণ বই) বা 4 (সাধারণ)
   function distributeChaptersBalanced(chapters, termCount = 4) {
     if (!Array.isArray(chapters) || !chapters.length) return chapters;
     const tc = termCount === 3 ? 3 : 4;
@@ -859,14 +1152,12 @@
     return chapters;
   }
 
-  // মডেল টেস্টের সিলেবাস (দশম শ্রেণির মডেল-৪ = সম্পূর্ণ বই রিভিশন; বাকিগুলো = সংশ্লিষ্ট টার্মের ১ম অর্ধেক)
   function getModelHalfChapters(sub, modelNo) {
     const t = Number(modelNo);
     const allChs = sub.chapters || [];
     const termChs = allChs.filter(c => Number(c.term) === t);
     const fullBook = isClass10FullBook(sub);
 
-    // দশম শ্রেণিতে টার্ম-৪ হলো নির্বাচনী/টেস্ট রিভিশন (নতুন অধ্যায় না থাকলে সম্পূর্ণ বই!)
     if (fullBook && t === 4 && !termChs.length) {
       return allChs.slice();
     }
@@ -904,6 +1195,14 @@
       return second.length ? second : firstHalf;
     }
     return termChs.filter(c => firstIds.has(c.id));
+  }
+
+  function formatMarksItemsCompact(items) {
+    const groups = groupItemsBySection(items);
+    if (!groups.length) return '—';
+    const total = groups.reduce((s, g) => s + g.subtotal, 0);
+    const parts = groups.map(g => `${g.section}: ${toBn(g.subtotal)}`);
+    return `${parts.join(' | ')} (মোট ${toBn(total)})`;
   }
 
   function assignChaptersToDays(days, chs, assignMap, termNo, phaseLabel, chMarksText) {
@@ -968,7 +1267,6 @@
     }
   }
 
-  // দশম শ্রেণির টার্ম-৪ (নির্বাচনী / টেস্ট প্রস্তুতি) সম্পূর্ণ বই রিভিশন শিডিউল
   function assignFullBookRevisionDays(days, allChs, assignMap, phaseLabel, chMarksText) {
     if (!days.length) return;
     if (!allChs.length) {
@@ -984,7 +1282,7 @@
         kind: isTestSlot ? 'chexam' : 'rev',
         text: isTestSlot
           ? `সম্পূর্ণ বই রিভিশন টেস্ট (${phaseLabel}): ${ch.name} • [${chMarksText}]`
-          : `সম্পূর্ণ বই রিভিশন (রাউন্ড ${toBn(round)}): ${ch.name} — বোর্ড CQ ও MCQ অনুশীলন`,
+          : `সম্পূর্ণ বই রিভিশন (রাউন্ড ${toBn(round)}): ${ch.name} — প্রশ্ন ও অনুশীলন`,
         chapter: ch,
         isChapterExam: isTestSlot,
         marksTier: isTestSlot ? 'chapter' : null,
@@ -993,7 +1291,7 @@
     });
   }
 
-  // ১ বছরের ডে-বাই-ডে শিডিউল (২০ / ৫০ / ১০০ মার্কের মানবণ্টনসহ + দশম শ্রেণি ৩-টার্ম সম্পূর্ণ বই!)
+  // ইস্যু ১ ফিক্স: প্রতিটি মডেল/টার্ম পরীক্ষার তারিখে পরিষ্কার "দিন ১/৪", "দিন ২/৪" দেখাবে — সিলেবাস ও মানবণ্টন শুধু পরীক্ষার আগে ব্যানারে একবার থাকবে!
   function buildSubjectSchedule(sub) {
     if (!sub) return [];
     const hMap = getHolidayMap();
@@ -1002,12 +1300,10 @@
     const termExams = state.exams.filter(e => e.type === 'term').sort((a, b) => a.num - b.num);
     const modelExams = state.exams.filter(e => e.type === 'model').sort((a, b) => a.num - b.num);
 
-    const mbCh = getSubjectMarksTier(sub, 'chapter');
-    const mbMd = getSubjectMarksTier(sub, 'model');
-    const mbTm = getSubjectMarksTier(sub, 'term');
-    const chMarksText = formatMarksCompact(mbCh);
-    const mdMarksText = formatMarksLine(mbMd);
-    const tmMarksText = formatMarksLine(mbTm);
+    const chItemsInfo = getSubjectMarksItemsTier(sub, 'chapter');
+    const tmItemsInfo = getSubjectMarksItemsTier(sub, 'term');
+    const chMarksText = formatMarksItemsCompact(chItemsInfo.items);
+    const tmMarksLine = formatMarksItemsLine(tmItemsInfo.items);
     const fullBookTrack = isClass10FullBook(sub);
 
     const preDays = { 1:[], 2:[], 3:[], 4:[] };
@@ -1016,9 +1312,9 @@
     allDates.forEach(d => {
       if (getDow(d) === 5 || hMap[d] || eMap[d]) return;
       let t = 4;
-      if (d < termExams[0].start) t = 1;
-      else if (d < termExams[1].start) t = 2;
-      else if (d < termExams[2].start) t = 3;
+      if (termExams[0] && d < termExams[0].start) t = 1;
+      else if (termExams[1] && d < termExams[1].start) t = 2;
+      else if (termExams[2] && d < termExams[2].start) t = 3;
       const mEx = modelExams[t - 1];
       if (mEx && d < mEx.start) preDays[t].push(d);
       else postDays[t].push(d);
@@ -1029,7 +1325,7 @@
     [1, 2, 3, 4].forEach(t => {
       const termChs = (sub.chapters || []).filter(c => Number(c.term) === t);
       if (fullBookTrack && t === 4 && !termChs.length) {
-        modelSummaryText[4] = `সম্পূর্ণ বই রিভিশন মডেল (টেস্ট প্রস্তুতি)`;
+        modelSummaryText[4] = `সম্পূর্ণ বই রিভিশন (টেস্ট প্রস্তুতি)`;
         assignFullBookRevisionDays(preDays[4], sub.chapters || [], assignMap, 'টেস্ট মডেলের আগে', chMarksText);
         assignFullBookRevisionDays(postDays[4], sub.chapters || [], assignMap, 'নির্বাচনী পরীক্ষার আগে', chMarksText);
       } else {
@@ -1053,18 +1349,24 @@
         const ex = eMap[d];
         const info = getExamDisplayInfo(sub, ex);
         const mTier = ex.type === 'model' ? 'model' : 'term';
-        const mText = ex.type === 'model' ? mdMarksText : tmMarksText;
-        const extra = ex.type === 'model'
-          ? ` • [${modelSummaryText[ex.num] || ex.halfLabel || ''}]`
-          : (info.isFullBook ? ` • [সম্পূর্ণ বই ১০০% সিলেবাস]` : '');
+        const mItemsInfo = ex.type === 'model' ? getModelMarksItems(sub, ex.num) : tmItemsInfo;
+        const mLine = ex.type === 'model' ? formatMarksItemsLine(mItemsInfo.items) : tmMarksLine;
+        const syllabusNote = ex.type === 'model'
+          ? (modelSummaryText[ex.num] || ex.halfLabel || '')
+          : (info.isFullBook ? `সম্পূর্ণ বই ১০০% (${toBn((sub.chapters || []).length)}টি অধ্যায়)` : `টার্ম-${toBn(ex.num)} এর সকল অধ্যায়`);
         return {
           date: d,
           kind: ex.type === 'model' ? 'model' : 'term',
           exam: ex,
           examDisplayName: info.name,
           marksTier: mTier,
-          marksLine: mText,
-          text: `${info.name} (দিন ${toBn(ex.dayNum)}/${toBn(ex.days)})${extra}`,
+          marksLine: mLine,
+          marksItems: mItemsInfo.items,
+          marksTotal: mItemsInfo.total,
+          isPerModelMarks: Boolean(mItemsInfo.isPerModel),
+          syllabusNote: syllabusNote,
+          text: `${info.name} (দিন ${toBn(ex.dayNum)}/${toBn(ex.days)})`,
+          subNote: ex.type === 'model' ? 'বিভিন্ন বিষয়ের নির্ধারিত মডেল পরীক্ষা' : 'বিভিন্ন বিষয়ের নির্ধারিত পরীক্ষা',
           log
         };
       }
@@ -1147,7 +1449,9 @@
       const sampleSub = state.subjects.find(s => s.classId === c.id);
       const exInfo = dayExam ? getExamDisplayInfo(sampleSub, dayExam) : null;
       const exMarksText = (dayExam && sampleSub)
-        ? formatMarksLine(getSubjectMarksTier(sampleSub, dayExam.type === 'model' ? 'model' : 'term'))
+        ? (dayExam.type === 'model'
+            ? formatMarksLineForModel(sampleSub, dayExam.num)
+            : formatMarksItemsLine(getSubjectMarksItemsTier(sampleSub, 'term').items))
         : (dayExam ? (dayExam.type === 'model' ? 'মোট ৫০ মার্ক' : 'মোট ১০০ মার্ক') : '');
 
       const rows = state.periods.filter(p => !p.isBreak && slots[p.id] && slots[p.id].subjectName).map(p => {
@@ -1189,8 +1493,8 @@
         ${isOff ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">${dow === 5 ? 'শুক্রবার — সাপ্তাহিক ছুটি' : esc(hMap[d].map(x => x.name).join(', '))}</div>`
                 : dayExam ? `<div class="p-3 rounded-xl ${dayExam.type === 'model' ? 'bg-purple-50 border-purple-200 text-purple-900' : 'bg-indigo-50 border-indigo-200 text-indigo-900'} border text-xs space-y-1">
                     <div class="font-bold">${esc(exInfo ? exInfo.name : dayExam.name)} (দিন ${toBn(dayExam.dayNum)}/${toBn(dayExam.days)})</div>
-                    <div class="text-[11px] font-semibold">মানবণ্টন: ${esc(exMarksText)}</div>
-                    ${dayExam.type === 'model' ? `<div class="text-[11px]">সিলেবাস: ${esc(dayExam.halfLabel || 'সংশ্লিষ্ট টার্মের ১ম অর্ধেক')}</div>` : ''}
+                    <div class="text-[10.5px] opacity-80 italic">${dayExam.type === 'model' ? 'বিভিন্ন বিষয়ের নির্ধারিত মডেল পরীক্ষা' : 'বিভিন্ন বিষয়ের নির্ধারিত পরীক্ষা'}</div>
+                    ${sampleSub ? `<div class="text-[11px] font-semibold leading-snug pt-0.5">মানবণ্টন (${esc(sampleSub.name)}): ${esc(exMarksText)}</div>` : ''}
                   </div>`
                 : (rows || '<p class="text-xs text-slate-500">এই দিনে কোনো ক্লাস রুটিনে নেই।</p>')}
       </div>`;
@@ -1231,7 +1535,7 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${classCards || '<div class="bg-white rounded-2xl p-4 text-xs text-slate-500 border border-slate-200">রুটিন ট্যাব থেকে শ্রেণিভিত্তিক রুটিন যুক্ত করুন।</div>'}</div>
     `;
 
-    // বাগ ফিক্স: পুরনো ইন্টারভাল ক্লিয়ার করে নতুন ঘড়ি চালু (মেমোরি লিক রোধ)
+    // বাগ ফিক্স: পুরনো ঘড়ির ইন্টারভাল বন্ধ করে নতুনটি চালু
     if (clockTimerId) { clearInterval(clockTimerId); clockTimerId = null; }
     clockTimerId = setInterval(() => {
       const el = document.getElementById('live-clock');
@@ -1267,62 +1571,106 @@
       };
     });
   }
-// === [END OF PART 1 — এখানে সরাসরি পার্ট ২ পেস্ট করুন] ===
-    // === [PART 2 / 2 — এখান থেকে পার্ট ১-এর ঠিক নিচে পেস্ট করুন] ===
 
-  // ==================== SHARED MARKS DISTRIBUTION HELPERS ====================
+  // ==================== SHARED EXACT MARKS DISTRIBUTION HELPERS ====================
+  // স্ক্রিনশটের হুবহু অংশভিত্তিক rowspan টেবিল (অংশ | বিবরণ | নম্বর + মোট নম্বর)
+  function buildExactMarksTableHTML(items, title, subtitle) {
+    const groups = groupItemsBySection(items);
+    const total = groups.reduce((s, g) => s + g.subtotal, 0);
+    if (!groups.length) return '';
+
+    const bodyRows = [];
+    groups.forEach(g => {
+      const span = g.items.length;
+      g.items.forEach((it, idx) => {
+        const ch = String(it.choice || '').trim();
+        const choiceHTML = ch
+          ? (ch.length <= 32 ? ` <span style="font-weight:400;">(${esc(ch)})</span>` : `<br><span class="bw-sub-note">${esc(ch)}</span>`)
+          : '';
+        bodyRows.push(`<tr>
+          ${idx === 0 ? `<td rowspan="${span}" class="bw-sec-cell" style="width:24%;text-align:center;">${esc(g.section)}:<br>${toBn(g.subtotal)} নম্বর</td>` : ''}
+          <td style="width:58%;">${esc(it.name)}${choiceHTML}</td>
+          <td style="width:18%;text-align:center;white-space:nowrap;">${toBn(it.marks)} নম্বর</td>
+        </tr>`);
+      });
+    });
+
+    return `${title ? `<div style="font-weight:700;font-size:11.5px;margin:7px 0 3px;">${esc(title)}${subtitle ? ` <span style="font-weight:400;font-size:10px;">— ${esc(subtitle)}</span>` : ''}</div>` : ''}
+      <table>
+        <thead>
+          <tr>
+            <th style="text-align:center;width:24%;">অংশ</th>
+            <th style="width:58%;">বিবরণ</th>
+            <th style="text-align:center;width:18%;">নম্বর</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRows.join('')}
+          <tr class="bw-total-row">
+            <td colspan="3" style="text-align:right;">মোট নম্বর = ${toBn(total)}</td>
+          </tr>
+        </tbody>
+      </table>`;
+  }
+
   function buildMarksCardsHTML(sub) {
     const tiers = [
-      { key: 'chapter', title: 'অধ্যায়ভিত্তিক ক্লাস পরীক্ষা', badge: '২০ মার্ক', cls: 'bg-amber-50 border-amber-300 text-amber-950' },
-      { key: 'model',   title: 'মধ্যবর্তী মডেল পরীক্ষা', badge: '৫০ মার্ক', cls: 'bg-purple-50 border-purple-300 text-purple-950' },
-      { key: 'term',    title: 'সেমিস্টার / সাময়িক / নির্বাচনী', badge: '১০০ মার্ক', cls: 'bg-indigo-50 border-indigo-300 text-indigo-950' }
+      { key: 'chapter', title: 'অধ্যায়ভিত্তিক ক্লাস পরীক্ষা', cls: 'bg-amber-50 border-amber-300 text-amber-950', pill: 'bg-amber-200/70' },
+      { key: 'model',   title: 'মধ্যবর্তী মডেল পরীক্ষা', cls: 'bg-purple-50 border-purple-300 text-purple-950', pill: 'bg-purple-200/70' },
+      { key: 'term',    title: 'সেমিস্টার / সাময়িক / নির্বাচনী', cls: 'bg-indigo-50 border-indigo-300 text-indigo-950', pill: 'bg-indigo-200/70' }
     ];
+    const customModelNos = (sub.modelConfigs || [])
+      .filter(mc => Array.isArray(mc.customItems) && mc.customItems.some(it => Number(it.marks) > 0))
+      .map(mc => toBn(mc.modelNo));
+
     return `<div class="grid grid-cols-1 md:grid-cols-3 gap-2">
       ${tiers.map(t => {
-        const mb = getSubjectMarksTier(sub, t.key);
-        return `<div class="p-2.5 rounded-xl border ${t.cls} text-[11px] space-y-1">
+        const info = getSubjectMarksItemsTier(sub, t.key);
+        const groups = groupItemsBySection(info.items);
+        return `<div class="p-2.5 rounded-xl border ${t.cls} text-[11px] space-y-1.5">
           <div class="flex items-center justify-between gap-1">
-            <strong class="text-xs">${t.title}</strong>
-            <span class="px-1.5 py-0.5 rounded bg-white/80 font-bold text-[10px] whitespace-nowrap">${toBn(mb.total)} মার্ক${mb.isCustom ? ' • কাস্টম' : ''}</span>
+            <strong class="text-xs leading-tight">${t.title}</strong>
+            <span class="px-1.5 py-0.5 rounded ${t.pill} font-bold text-[10px] whitespace-nowrap">${toBn(info.total)} মার্ক${info.isCustom ? ' • কাস্টম' : ''}</span>
           </div>
-          <div class="font-semibold leading-snug">${esc(formatMarksLine(mb))}</div>
-          ${mb.note ? `<div class="text-[10px] opacity-85">${esc(mb.note)}</div>` : ''}
+          <div class="space-y-1">
+            ${groups.map(g => `<div class="bg-white/75 rounded-lg p-1.5 border border-black/10 space-y-0.5">
+              <div class="flex items-center justify-between font-bold text-[10.5px]">
+                <span>${esc(g.section)}</span>
+                <span>${toBn(g.subtotal)} নম্বর</span>
+              </div>
+              ${g.items.length > 1 || (g.items[0] && g.items[0].name !== g.section) ? g.items.map(it => `
+                <div class="flex items-start justify-between gap-1.5 text-[10px] leading-snug">
+                  <span class="opacity-90">• ${esc(it.name)}${it.choice && it.choice.length <= 22 ? ` (${esc(it.choice)})` : ''}</span>
+                  <span class="font-semibold whitespace-nowrap">${toBn(it.marks)}</span>
+                </div>`).join('') : ''}
+            </div>`).join('')}
+          </div>
+          ${t.key === 'model' && customModelNos.length ? `<div class="text-[10px] font-semibold">★ মডেল-${customModelNos.join(', ')} এ আলাদা কাস্টম মানবণ্টন সেট করা আছে।</div>` : ''}
+          ${info.note ? `<div class="text-[10px] opacity-85 italic">${esc(info.note)}</div>` : ''}
         </div>`;
       }).join('')}
     </div>`;
   }
 
   function buildMarksTableHTML(sub) {
-    const tiers = [
-      { key: 'chapter', label: 'অধ্যায়ভিত্তিক ক্লাস পরীক্ষা (২০ মার্ক)', use: 'প্রতিটি অধ্যায়ের শেষে শিক্ষক পরিচালিত' },
-      { key: 'model',   label: 'মডেল পরীক্ষা (৫০ মার্ক)', use: 'প্রতি টার্মের মাঝামাঝি (৪ কার্যদিবস)' },
-      { key: 'term',    label: 'সেমিস্টার / সাময়িক / নির্বাচনী (১০০ মার্ক)', use: 'টার্ম শেষে (১৩ কার্যদিবস)' }
+    const chInfo = getSubjectMarksItemsTier(sub, 'chapter');
+    const mdInfo = getSubjectMarksItemsTier(sub, 'model');
+    const tmInfo = getSubjectMarksItemsTier(sub, 'term');
+    const parts = [
+      buildExactMarksTableHTML(tmInfo.items, `[ক-১] মূল মানবণ্টন ছক — সেমিস্টার / সাময়িক / নির্বাচনী (${toBn(tmInfo.total)} মার্ক)`, tmInfo.isCustom ? 'কাস্টম' : 'স্ক্রিনশট/নির্ধারিত কাঠামো'),
+      buildExactMarksTableHTML(mdInfo.items, `[ক-২] মধ্যবর্তী মডেল পরীক্ষার মানবণ্টন (${toBn(mdInfo.total)} মার্ক)`, mdInfo.isCustom ? 'কাস্টম' : 'মূল অনুপাত অনুযায়ী'),
+      buildExactMarksTableHTML(chInfo.items, `[ক-৩] অধ্যায়ভিত্তিক ক্লাস পরীক্ষার মানবণ্টন (${toBn(chInfo.total)} মার্ক)`, chInfo.isCustom ? 'কাস্টম' : 'মূল অনুপাত অনুযায়ী')
     ];
-    const rows = tiers.map(t => {
-      const mb = getSubjectMarksTier(sub, t.key);
-      return `<tr>
-        <td><b>${t.label}</b>${mb.isCustom ? ' <i>(কাস্টম)</i>' : ''}</td>
-        <td style="text-align:center;">${mb.cq ? `${toBn(mb.cq)}${mb.cq % 10 === 0 ? ` (${toBn(mb.cq / 10)}×১০)` : ''}` : '—'}</td>
-        <td style="text-align:center;">${mb.short ? `${toBn(mb.short)}${mb.short % 2 === 0 ? ` (${toBn(mb.short / 2)}×২)` : ''}` : '—'}</td>
-        <td style="text-align:center;">${mb.mcq ? `${toBn(mb.mcq)} (${toBn(mb.mcq)}×১)` : '—'}</td>
-        <td style="text-align:center;">${mb.practical ? toBn(mb.practical) : '—'}</td>
-        <td style="text-align:center;"><b>${toBn(mb.total)}</b></td>
-        <td>${esc(mb.note || t.use)}</td>
-      </tr>`;
-    }).join('');
-    return `<div style="font-weight:700;font-size:12px;margin:6px 0 3px;">[ক] ৩-স্তরের টাইপভিত্তিক মানবণ্টন ছক (২০ / ৫০ / ১০০ মার্ক)</div>
-      <table>
-        <thead><tr>
-          <th>পরীক্ষার স্তর</th>
-          <th style="text-align:center;">সৃজনশীল (CQ)</th>
-          <th style="text-align:center;">সংক্ষিপ্ত</th>
-          <th style="text-align:center;">বহুনির্বাচনি (MCQ)</th>
-          <th style="text-align:center;">ব্যবহারিক</th>
-          <th style="text-align:center;">মোট</th>
-          <th>প্রয়োগ / মন্তব্য</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>`;
+
+    (sub.modelConfigs || []).forEach(mc => {
+      if (Array.isArray(mc.customItems) && mc.customItems.some(it => Number(it.marks) > 0)) {
+        const active = mc.customItems.filter(it => Number(it.marks) > 0);
+        const sum = active.reduce((s, it) => s + Number(it.marks), 0);
+        parts.push(buildExactMarksTableHTML(active, `[ক-ম${toBn(mc.modelNo)}] মডেল পরীক্ষা-${toBn(mc.modelNo)} (আলাদা কাস্টম মানবণ্টন: ${toBn(sum)} মার্ক)`, mc.discussion || ''));
+      }
+    });
+
+    return parts.join('');
   }
 
   function getModelModeLabel(mode) {
@@ -1339,7 +1687,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h2 class="text-base font-bold text-emerald-900">শ্রেণি নির্বাচন করুন (নার্সারি–দশম)</h2>
-            <p class="text-xs text-slate-600">শ্রেণি → সাবজেক্ট → ৩-স্তরের মানবণ্টনসহ (২০/৫০/১০০) ১ বছরের পূর্ণাঙ্গ লেকচার প্ল্যান ও সাদা-কালো প্রিন্ট</p>
+            <p class="text-xs text-slate-600">শ্রেণি → সাবজেক্ট → হুবহু অংশভিত্তিক মানবণ্টনসহ (২০/৫০/১০০) ১ বছরের পূর্ণাঙ্গ লেকচার প্ল্যান ও সাদা-কালো প্রিন্ট</p>
           </div>
           <button id="go-ai-add" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold">+ স্ক্রিনশট AI দিয়ে যোগ করুন</button>
         </div>
@@ -1378,6 +1726,7 @@
             const doneCount = lectureSlots.filter(x => x.log && x.log.done).length;
             const pct = lectureSlots.length ? Math.round((doneCount / lectureSlots.length) * 100) : 0;
             const fb = isClass10FullBook(s);
+            const baseSecSummary = formatMarksItemsCompact(getBaseMarksItems(s));
             return `<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
               <div class="flex items-start justify-between gap-2">
                 <div>
@@ -1386,8 +1735,8 @@
                 </div>
                 <button data-del-sub="${s.id}" class="text-[11px] text-red-600 font-semibold">মুছুন</button>
               </div>
-              <div class="text-[10px] text-slate-600 bg-slate-50 px-2 py-1 rounded border border-slate-100">
-                মানবণ্টন: অধ্যায় ${toBn(getSubjectMarksTier(s,'chapter').total)} • মডেল ${toBn(getSubjectMarksTier(s,'model').total)} • সেমিস্টার ${toBn(getSubjectMarksTier(s,'term').total)}
+              <div class="text-[10px] text-slate-700 bg-slate-50 px-2 py-1 rounded border border-slate-100">
+                মানবণ্টন: ${esc(baseSecSummary)}
               </div>
               <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-emerald-600" style="width:${pct}%"></div></div>
               <div class="flex items-center justify-between text-[11px] text-slate-600">
@@ -1479,6 +1828,7 @@
       const tInfo = getExamDisplayInfo(sub, tEx);
       const mInfo = getExamDisplayInfo(sub, mEx);
       const mc = (sub.modelConfigs || []).find(x => Number(x.modelNo) === t) || { mode:'first-half' };
+      const mdInfo = getModelMarksItems(sub, t);
 
       return `<div class="bg-white rounded-xl border ${isRevTerm4 ? 'border-indigo-300 ring-1 ring-indigo-100' : 'border-slate-200'} p-3 space-y-2 shadow-sm">
         <div class="flex items-center justify-between gap-2">
@@ -1486,11 +1836,12 @@
           <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold">${toBn(getSubjectMarksTier(sub,'term').total)} মার্ক</span>
         </div>
         <div class="p-2 rounded-lg bg-purple-50 border border-purple-200 text-[11px] space-y-0.5">
-          <div class="font-bold text-purple-900">${esc(mInfo.name)} (${isRevTerm4 ? 'সম্পূর্ণ বই রিভিশন' : getModelModeLabel(mc.mode)}) • ${mEx ? `${formatBnShort(mEx.start)}–${formatBnShort(mEx.end)} (${toBn(mEx.days)} দিন, ৫০ মার্ক)` : '—'}</div>
+          <div class="font-bold text-purple-900">${esc(mInfo.name)} (${isRevTerm4 ? 'সম্পূর্ণ বই রিভিশন' : getModelModeLabel(mc.mode)}) • ${mEx ? `${formatBnShort(mEx.start)}–${formatBnShort(mEx.end)} (${toBn(mEx.days)} দিন, ${toBn(mdInfo.total)} মার্ক${mdInfo.isPerModel ? ' কাস্টম' : ''})` : '—'}</div>
           <div class="text-purple-800"><strong>${isRevTerm4 ? 'সিলেবাস:' : `মডেলের আগে (${toBn(halfChs.length)}টি):`}</strong> ${isRevTerm4 ? 'সম্পূর্ণ বই (১ম–শেষ অধ্যায়) টেস্ট প্রস্তুতি রিভিশন' : (halfChs.map(c => esc(c.name)).join(', ') || 'অধ্যায় নেই')}</div>
+          <div class="text-[10px] text-purple-950/90"><strong>মানবণ্টন:</strong> ${esc(formatMarksItemsLine(mdInfo.items))}</div>
         </div>
         <div class="p-2 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] space-y-0.5">
-          <div class="font-bold text-indigo-900">${esc(tInfo.name)} • ${tEx ? `${formatBnShort(tEx.start)}–${formatBnShort(tEx.end)} (${toBn(tEx.days)} দিন, ১০০ মার্ক)` : '—'}</div>
+          <div class="font-bold text-indigo-900">${esc(tInfo.name)} • ${tEx ? `${formatBnShort(tEx.start)}–${formatBnShort(tEx.end)} (${toBn(tEx.days)} দিন, ${toBn(getSubjectMarksTier(sub,'term').total)} মার্ক)` : '—'}</div>
           <div class="text-indigo-800"><strong>${isRevTerm4 ? 'পরীক্ষার পরিসর:' : `মডেলের পরে বাকি (${toBn(restChs.length)}টি):`}</strong> ${isRevTerm4 ? 'সম্পূর্ণ বই ১০০% (নির্বাচনী / টেস্ট পরীক্ষা)' : (restChs.map(c => esc(c.name)).join(', ') || '—')}</div>
         </div>
         <div class="text-[11px] font-semibold text-slate-700">${isRevTerm4 ? 'নতুন অধ্যায়: ০টি (সম্পূর্ণ বই রিভিশন রাউন্ড)' : `অধ্যায়: ${toBn(chs.length)}টি • লেকচার: ${toBn(lec)} • CT: ${toBn(ct)} • অধ্যায় পরীক্ষা (২০ মার্ক): ${toBn(chs.length)}টি`}</div>
@@ -1506,18 +1857,19 @@
       </div>
 
       ${fullBook ? `<div class="bg-indigo-50 border border-indigo-300 rounded-xl p-2.5 text-xs text-indigo-950 font-medium">
-        ★ <strong>দশম শ্রেণি (SSC) ট্র্যাক সক্রিয়:</strong> প্রাক-নির্বাচনীর আগেই (টার্ম ১, ২ ও ৩) সম্পূর্ণ বই শেষ হবে। প্রাক-নির্বাচনী (টার্ম-৩) ও নির্বাচনী/টেস্ট (টার্ম-৪) — উভয় পরীক্ষাই সম্পূর্ণ বইয়ের ওপর ১০০ মার্কে নেওয়া হবে।
+        ★ <strong>দশম শ্রেণি (SSC) ট্র্যাক সক্রিয়:</strong> প্রাক-নির্বাচনীর আগেই (টার্ম ১, ২ ও ৩) সম্পূর্ণ বই শেষ হবে। প্রাক-নির্বাচনী (টার্ম-৩) ও নির্বাচনী/টেস্ট (টার্ম-৪) — উভয় পরীক্ষাই সম্পূর্ণ বইয়ের ওপর নেওয়া হবে।
       </div>` : ''}
 
       <div class="bg-white rounded-2xl border border-slate-200 p-3 space-y-2.5 shadow-sm">
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <h3 class="text-xs font-bold text-slate-900">৩-স্তরের টাইপভিত্তিক মানবণ্টন (অধ্যায় ২০ / মডেল ৫০ / সেমিস্টার ১০০)</h3>
+          <h3 class="text-xs font-bold text-slate-900">৩-স্তরের হুবহু অংশভিত্তিক মানবণ্টন (অধ্যায় ২০ / মডেল ৫০ / সেমিস্টার ১০০)</h3>
           <div class="flex gap-1.5 flex-wrap">
             <button id="sum-edit-marks" class="px-2.5 py-1 rounded-lg bg-indigo-700 text-white text-[11px] font-semibold">মানবণ্টন এডিট</button>
             <button id="copy-text-report" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-semibold">ফর্ম টেক্সট কপি</button>
           </div>
         </div>
         ${buildMarksCardsHTML(sub)}
+        <div class="bw-sheet overflow-x-auto pt-1">${buildExactMarksTableHTML(getBaseMarksItems(sub), 'স্ক্রিনশট/মূল কাঠামো অনুযায়ী মানবণ্টন ছক', `${sub.name}`)}</div>
         ${grpSummary ? `<div class="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg"><strong>বিভাগভিত্তিক সংখ্যা:</strong> ${grpSummary}</div>` : ''}
       </div>
 
@@ -1532,7 +1884,7 @@
     body.innerHTML = `
       <div class="bg-white rounded-2xl border border-slate-200 p-3 space-y-2 shadow-sm">
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <h3 class="text-xs font-bold text-emerald-900">এই সাবজেক্টের পরীক্ষার মানবণ্টন (প্রতিটি পরীক্ষার আগেই রিমাইন্ডার সারি যুক্ত)</h3>
+          <h3 class="text-xs font-bold text-emerald-900">এই সাবজেক্টের অংশভিত্তিক মানবণ্টন (পরীক্ষার শুরুর আগে শুধু একবার ব্যানারে দেখানো হয়)</h3>
           <button id="dbd-edit-marks" class="text-[11px] font-semibold text-indigo-700 hover:underline">পরিবর্তন করুন →</button>
         </div>
         ${buildMarksCardsHTML(sub)}
@@ -1548,7 +1900,7 @@
             <thead class="bg-slate-100 sticky top-0 z-10 text-[11px] text-slate-700">
               <tr>
                 <th class="p-2 border-b">তারিখ ও বার</th>
-                <th class="p-2 border-b">বিষয়বস্তু / পরীক্ষা ও মানবণ্টন</th>
+                <th class="p-2 border-b">বিষয়বস্তু / পরীক্ষা</th>
                 <th class="p-2 border-b text-center">সম্পন্ন</th>
                 <th class="p-2 border-b text-center">স্বাক্ষর ও নোট</th>
               </tr>
@@ -1567,15 +1919,18 @@
       const htmlParts = [];
 
       list.forEach(r => {
-        // প্রতিটি মডেল বা সেমিস্টার পরীক্ষার ঠিক আগে মানবণ্টন রিমাইন্ডার সারি
+        // প্রতিটি মডেল বা টার্ম পরীক্ষার শুরুর ঠিক আগে শুধু একবার মানবণ্টন ও সিলেবাস ব্যানার!
         if ((r.kind === 'model' || r.kind === 'term') && r.exam && !shownExamReminders.has(r.exam.id)) {
           shownExamReminders.add(r.exam.id);
-          const mLine = r.marksLine || formatMarksLine(getSubjectMarksTier(sub, r.kind === 'model' ? 'model' : 'term'));
+          const mLine = r.marksLine || formatMarksItemsLine(getSubjectMarksItemsTier(sub, r.kind === 'model' ? 'model' : 'term').items);
           const exName = r.examDisplayName || r.exam.name;
           const rowCls = r.kind === 'model' ? 'bg-purple-900 text-white' : 'bg-indigo-900 text-white';
+          const customTag = r.isPerModelMarks ? ' • কাস্টম মানবণ্টন' : '';
           htmlParts.push(`<tr class="${rowCls}">
-            <td colspan="4" class="px-2.5 py-1.5 text-[11px] font-bold">
-              📌 পরীক্ষার পূর্বে মানবণ্টন — ${esc(exName)} (${toBn(r.exam.days)} কার্যদিবস): <span class="font-semibold underline decoration-white/40">${esc(mLine)}</span>
+            <td colspan="4" class="px-2.5 py-2 text-[11px] leading-snug">
+              <div class="font-bold">📌 ${esc(exName)} (${toBn(r.exam.days)} কার্যদিবস${customTag})</div>
+              <div class="text-[10.5px] opacity-95 mt-0.5"><strong>মানবণ্টন:</strong> ${esc(mLine)}</div>
+              ${r.syllabusNote ? `<div class="text-[10.5px] opacity-90 mt-0.5"><strong>সিলেবাস:</strong> ${esc(r.syllabusNote)}</div>` : ''}
             </td>
           </tr>`);
         }
@@ -1583,15 +1938,18 @@
         const lg = r.log || {};
         const bg = r.kind === 'friday' ? 'bg-slate-100 text-slate-500'
                  : r.kind === 'holiday' ? 'bg-red-50/70 text-red-800'
-                 : r.kind === 'term' ? 'bg-indigo-50 text-indigo-900 font-semibold'
-                 : r.kind === 'model' ? 'bg-purple-50 text-purple-900 font-semibold'
+                 : r.kind === 'term' ? 'bg-indigo-50 text-indigo-900'
+                 : r.kind === 'model' ? 'bg-purple-50 text-purple-900'
                  : r.kind === 'chexam' ? 'bg-amber-50 text-amber-900'
                  : 'bg-white';
         const isClass = (r.kind === 'class' || r.kind === 'chexam' || r.kind === 'rev');
+        const isExamRow = (r.kind === 'model' || r.kind === 'term');
+
         htmlParts.push(`<tr class="border-b border-slate-100 ${bg}">
           <td class="p-2 whitespace-nowrap"><div class="font-semibold">${formatBnShort(r.date)}</div><div class="text-[10px] opacity-75">${BN_DAYS_SHORT[getDow(r.date)]}</div></td>
           <td class="p-2">
-            <div>${esc(r.text)}</div>
+            <div class="${isExamRow ? 'font-bold' : ''}">${esc(r.text)}</div>
+            ${isExamRow && r.subNote ? `<div class="text-[10px] opacity-75 italic">${esc(r.subNote)}</div>` : ''}
             ${lg.note ? `<div class="text-[10px] text-emerald-800 mt-0.5">নোট: ${esc(lg.note)}</div>` : ''}
             ${lg.sig ? `<img src="${lg.sig}" alt="স্বাক্ষর" class="h-6 mt-1 border border-slate-200 rounded bg-white">` : ''}
           </td>
@@ -1734,62 +2092,95 @@
   }
 
   function renderSubExams(body, cls, sub) {
+    syncSubjectBreakdown(sub);
     sub.examMarks = (sub.examMarks && typeof sub.examMarks === 'object') ? sub.examMarks : {};
     sub.modelConfigs = (Array.isArray(sub.modelConfigs) && sub.modelConfigs.length === 4)
       ? sub.modelConfigs
-      : [1,2,3,4].map(n => ({ modelNo:n, mode:(isClass10FullBook(sub) && n === 4 ? 'full-term' : 'first-half'), chFrom:1, chTo:Math.max(1, (sub.chapters || []).length), marks:50, discussion:'' }));
+      : [1,2,3,4].map(n => ({ modelNo:n, mode:(isClass10FullBook(sub) && n === 4 ? 'full-term' : 'first-half'), chFrom:1, chTo:Math.max(1, (sub.chapters || []).length), marks:50, discussion:'', customItems:null }));
     const terms = state.exams.filter(e => e.type === 'term').sort((a, b) => a.num - b.num);
     const models = state.exams.filter(e => e.type === 'model').sort((a, b) => a.num - b.num);
     const fullBook = isClass10FullBook(sub);
     const snapCQ10 = sub.snapCQ10 !== false;
-    const baseMB = sub.marksBreakdown || { cq:50, mcq:30, short:20, practical:0, total:100 };
+    const baseItems = getBaseMarksItems(sub);
+    const baseTotal = baseItems.reduce((s, it) => s + it.marks, 0);
+    const templates = getMarksTemplates();
 
     const tierConfigs = [
-      { key: 'chapter', title: 'অধ্যায়ভিত্তিক পরীক্ষা (২০ মার্ক)', target: 20, cls: 'border-amber-300 bg-amber-50/40' },
-      { key: 'model',   title: 'মডেল পরীক্ষা (৫০ মার্ক)', target: 50, cls: 'border-purple-300 bg-purple-50/40' },
-      { key: 'term',    title: 'সেমিস্টার / সাময়িক / নির্বাচনী (১০০ মার্ক)', target: 100, cls: 'border-indigo-300 bg-indigo-50/40' }
+      { key: 'chapter', title: 'অধ্যায়ভিত্তিক পরীক্ষা (২০ মার্ক)', cls: 'border-amber-300 bg-amber-50/40' },
+      { key: 'model',   title: 'মডেল পরীক্ষা (সাধারণ ৫০ মার্ক)', cls: 'border-purple-300 bg-purple-50/40' },
+      { key: 'term',    title: 'সেমিস্টার / সাময়িক / নির্বাচনী (মূল)', cls: 'border-indigo-300 bg-indigo-50/40' }
     ];
 
     body.innerHTML = `
-      <!-- 3-Tier Interactive Marks Editor -->
+      <!-- Exact Item-Based Marks Distribution Editor -->
       <div class="bg-white rounded-2xl border-2 border-emerald-600 p-3.5 shadow-sm space-y-3">
-        <div class="flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-start justify-between flex-wrap gap-2">
           <div>
-            <h3 class="text-sm font-bold text-emerald-900">৩-স্তরের টাইপভিত্তিক মানবণ্টন বিশ্লেষণ ও এডিটর</h3>
-            <p class="text-[11px] text-slate-600">মূল ১০০ মার্কের অনুপাত থেকে স্বয়ংক্রিয়ভাবে ২০ ও ৫০ মার্ক তৈরি হয় — চাইলে যেকোনো স্তর হাতে পরিবর্তন করতে পারবেন।</p>
+            <h3 class="text-sm font-bold text-emerald-900">হুবহু অংশ ও আইটেমভিত্তিক মানবণ্টন এডিটর</h3>
+            <p class="text-[11px] text-slate-600">স্ক্রিনশটে যে অংশ ও নম্বর থাকে (যেমন: বহুনির্বাচনি ৩০, নির্মিতি অংশে অনুচ্ছেদ ১০, চিঠিপত্র ১০, রচনা ২০) — এখানে হুবহু রাখলেই ২০, ৫০ ও ১০০ মার্কে সঠিকভাবে মিলবে।</p>
           </div>
           <label class="inline-flex items-center gap-1.5 text-[11px] font-bold bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-xl cursor-pointer">
             <input type="checkbox" id="ex-snap-cq" ${snapCQ10 ? 'checked' : ''} class="w-4 h-4 accent-emerald-700">
-            বোর্ড-বান্ধব CQ×১০ (৫০ মার্কে ৩০+৮+১২)
+            CQ-ভিত্তিক বিষয়ে পূর্ণ CQ×১০
           </label>
         </div>
 
-        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-          <div class="font-bold text-slate-800">মূল ১০০ মার্কের ভিত্তি অনুপাত (স্ক্রিনশট বা বোর্ড মানবণ্টন):</div>
-          <div class="grid grid-cols-4 gap-2">
-            <label class="text-[11px]">সৃজনশীল<input type="number" min="0" max="200" id="base-cq" value="${baseMB.cq || 0}" class="mt-0.5 w-full px-2 py-1 rounded border border-slate-300 bg-white text-center font-bold"></label>
-            <label class="text-[11px]">সংক্ষিপ্ত<input type="number" min="0" max="200" id="base-short" value="${baseMB.short || 0}" class="mt-0.5 w-full px-2 py-1 rounded border border-slate-300 bg-white text-center font-bold"></label>
-            <label class="text-[11px]">বহুনির্বাচনি<input type="number" min="0" max="200" id="base-mcq" value="${baseMB.mcq || 0}" class="mt-0.5 w-full px-2 py-1 rounded border border-slate-300 bg-white text-center font-bold"></label>
-            <label class="text-[11px]">ব্যবহারিক<input type="number" min="0" max="200" id="base-prac" value="${baseMB.practical || 0}" class="mt-0.5 w-full px-2 py-1 rounded border border-slate-300 bg-white text-center font-bold"></label>
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+          <span class="font-bold text-slate-800 whitespace-nowrap">রেডিমেড টেমপ্লেট:</span>
+          <select id="marks-tpl-sel" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
+            ${templates.map(tp => `<option value="${tp.id}">${esc(tp.label)}</option>`).join('')}
+          </select>
+          <button id="apply-marks-tpl" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold whitespace-nowrap">প্রয়োগ করুন</button>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="text-xs font-bold text-slate-800">মূল মানবণ্টন আইটেম তালিকা (মোট: <span class="text-emerald-800">${toBn(baseTotal)} নম্বর</span>)</span>
+            <button id="add-base-mi" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-semibold">+ নতুন আইটেম যোগ</button>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-[11px] border-collapse">
+              <thead class="bg-slate-100">
+                <tr>
+                  <th class="p-1.5 border-b text-left min-w-[115px]">অংশ</th>
+                  <th class="p-1.5 border-b text-left min-w-[155px]">বিবরণ</th>
+                  <th class="p-1.5 border-b text-left min-w-[125px]">বিকল্প / নির্দেশনা</th>
+                  <th class="p-1.5 border-b text-left min-w-[110px]">ধরন</th>
+                  <th class="p-1.5 border-b text-center min-w-[60px]">নম্বর</th>
+                  <th class="p-1.5 border-b text-center">×</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${baseItems.map((it, idx) => `<tr class="border-b border-slate-100">
+                  <td class="p-1"><input value="${esc(it.section)}" data-bmi-sec="${idx}" class="w-full px-1.5 py-1 rounded border border-slate-200 bg-white"></td>
+                  <td class="p-1"><input value="${esc(it.name)}" data-bmi-name="${idx}" class="w-full px-1.5 py-1 rounded border border-slate-200 bg-white"></td>
+                  <td class="p-1"><input value="${esc(it.choice)}" data-bmi-choice="${idx}" placeholder="যেমন: ২টি থেকে ১টি" class="w-full px-1.5 py-1 rounded border border-slate-200 bg-white"></td>
+                  <td class="p-1"><select data-bmi-type="${idx}" class="w-full px-1 py-1 rounded border border-slate-200 bg-white">
+                    ${MARKS_TYPES.map(mt => `<option value="${mt.value}" ${it.type === mt.value ? 'selected' : ''}>${esc(mt.label)}</option>`).join('')}
+                  </select></td>
+                  <td class="p-1"><input type="number" min="0" max="200" value="${it.marks}" data-bmi-marks="${idx}" class="w-full px-1 py-1 rounded border border-slate-200 bg-white text-center font-bold"></td>
+                  <td class="p-1 text-center"><button data-bmi-del="${idx}" class="text-red-600 font-bold px-1.5">×</button></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           ${tierConfigs.map(tc => {
-            const mb = getSubjectMarksTier(sub, tc.key);
+            const tInfo = getSubjectMarksItemsTier(sub, tc.key);
             return `<div class="p-2.5 rounded-xl border ${tc.cls} space-y-2 text-xs">
-              <div class="flex items-center justify-between gap-1">
+              <div class="flex items-start justify-between gap-1">
                 <strong class="text-[11px] leading-tight">${tc.title}</strong>
-                ${mb.isCustom ? `<button data-reset-tier="${tc.key}" class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-300 font-semibold">অটো রিসেট</button>` : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/80 font-semibold">অটো</span>`}
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-white font-bold whitespace-nowrap">${toBn(tInfo.total)} মার্ক${tInfo.isCustom ? ' • কাস্টম' : ''}</span>
               </div>
-              <div class="grid grid-cols-4 gap-1 text-[10px]">
-                <label>CQ<input type="number" min="0" max="200" data-tm-cq="${tc.key}" value="${mb.cq}" class="mt-0.5 w-full px-1 py-1 rounded border border-slate-300 bg-white text-center font-bold"></label>
-                <label>সংক্ষিপ্ত<input type="number" min="0" max="200" data-tm-short="${tc.key}" value="${mb.short}" class="mt-0.5 w-full px-1 py-1 rounded border border-slate-300 bg-white text-center font-bold"></label>
-                <label>MCQ<input type="number" min="0" max="200" data-tm-mcq="${tc.key}" value="${mb.mcq}" class="mt-0.5 w-full px-1 py-1 rounded border border-slate-300 bg-white text-center font-bold"></label>
-                <label>ব্যব.<input type="number" min="0" max="200" data-tm-prac="${tc.key}" value="${mb.practical}" class="mt-0.5 w-full px-1 py-1 rounded border border-slate-300 bg-white text-center font-bold"></label>
+              <div class="bw-sheet overflow-x-auto bg-white rounded border border-slate-200 p-1">
+                ${buildExactMarksTableHTML(tInfo.items, '', '')}
               </div>
-              <div class="text-[10px] font-bold text-slate-800">${esc(formatMarksLine(mb))}</div>
-              <input type="text" data-tm-note="${tc.key}" value="${esc(mb.note || '')}" placeholder="প্রশ্ন নির্দেশনা (ঐচ্ছিক)..." class="w-full px-2 py-1 rounded border border-slate-200 bg-white text-[10px]">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button data-edit-tier-modal="${tc.key}" data-tier-title="${esc(tc.title)}" class="flex-1 py-1 px-2 rounded-lg bg-slate-900 text-white text-[10.5px] font-semibold">আইটেম এডিট / কাস্টম</button>
+                ${tInfo.isCustom ? `<button data-reset-tier="${tc.key}" class="py-1 px-2 rounded-lg bg-white border border-slate-300 text-[10.5px] font-semibold">অটো রিসেট</button>` : ''}
+              </div>
             </div>`;
           }).join('')}
         </div>
@@ -1799,8 +2190,8 @@
       <div class="bg-white rounded-2xl border border-emerald-300 p-3.5 shadow-sm space-y-2">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <div class="text-xs text-slate-800">
-            <strong>টার্ম ৪×${toBn(state.settings.termDays)} = ${toBn(state.settings.termDays * 4)} দিন (১০০ মার্ক)</strong> •
-            <strong>মডেল ৪×${toBn(state.settings.modelDays)} = ${toBn(state.settings.modelDays * 4)} দিন (৫০ মার্ক)</strong>
+            <strong>টার্ম ৪×${toBn(state.settings.termDays)} = ${toBn(state.settings.termDays * 4)} দিন</strong> •
+            <strong>মডেল ৪×${toBn(state.settings.modelDays)} = ${toBn(state.settings.modelDays * 4)} দিন</strong>
           </div>
           <button id="btn-auto-exam" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold">অটো সাজাও (প্রতি টার্মের মাঝখানে মডেল)</button>
         </div>
@@ -1822,11 +2213,12 @@
           const isRev4 = fullBook && m.num === 4 && !allTermChs.length;
           const halfIds = new Set(halfChs.map(c => c.id));
           const restChs = isRev4 ? [] : allTermChs.filter(c => !halfIds.has(c.id));
+          const mdMarks = getModelMarksItems(sub, m.num);
 
           return `<div class="bg-white rounded-xl border-2 border-purple-200 p-3 space-y-2 shadow-sm">
             <div class="flex items-center justify-between gap-2">
               <strong class="text-xs text-purple-900">${esc(mInfo.name)}</strong>
-              <span class="text-[11px] bg-purple-100 text-purple-900 px-2 py-0.5 rounded font-bold">${toBn(getSubjectMarksTier(sub,'model').total)} মার্ক • ${toBn(m.days)} দিন</span>
+              <span class="text-[11px] bg-purple-100 text-purple-900 px-2 py-0.5 rounded font-bold">${toBn(mdMarks.total)} মার্ক • ${toBn(m.days)} দিন</span>
             </div>
             <div class="text-[11px] text-slate-600">তারিখ: <strong>${formatBnShort(m.start)} – ${formatBnShort(m.end)}</strong> • ${esc(tInfo.name)} এর মধ্যবর্তী</div>
             ${!isRev4 ? `<label class="block text-[11px] font-semibold">সিলেবাস নির্বাচন মোড
@@ -1846,6 +2238,16 @@
               <div class="text-purple-900"><strong>মডেল-${toBn(m.num)} সিলেবাস (${toBn(halfChs.length)}টি অধ্যায়):</strong> ${isRev4 ? 'সম্পূর্ণ বই (সকল অধ্যায়)' : (halfChs.map(c => esc(c.name)).join(', ') || 'অধ্যায় যুক্ত নেই')}</div>
               ${!isRev4 && mode === 'first-half' ? `<div class="text-slate-600"><strong>মডেলের পরে বাকি (${toBn(restChs.length)}টি):</strong> ${restChs.map(c => esc(c.name)).join(', ') || '—'}</div>` : ''}
             </div>
+            <div class="p-2 rounded-lg bg-purple-50/70 border border-purple-200 text-[10.5px] space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="text-purple-950">এই মডেলের মানবণ্টন ${mdMarks.isPerModel ? '(আলাদা কাস্টম)' : '(সাধারণ ৫০-মার্ক)'}:</strong>
+              </div>
+              <div class="text-purple-900 leading-snug">${esc(formatMarksItemsLine(mdMarks.items))}</div>
+              <div class="flex gap-1.5 flex-wrap">
+                <button data-edit-model-marks="${m.num}" class="px-2.5 py-1 rounded bg-purple-800 text-white text-[10px] font-semibold">এই মডেলের মানবণ্টন আলাদা করুন / এডিট</button>
+                ${mdMarks.isPerModel ? `<button data-reset-model-marks="${m.num}" class="px-2.5 py-1 rounded bg-white border border-purple-300 text-purple-900 text-[10px] font-semibold">সাধারণ অনুপাতে ফিরুন</button>` : ''}
+              </div>
+            </div>
             <textarea data-mc-disc="${i}" rows="2" placeholder="মডেল পরীক্ষার আলোচনা/নির্দেশনা..." class="w-full text-[11px] p-2 rounded-lg border border-slate-200">${esc(mc.discussion || '')}</textarea>
           </div>`;
         }).join('')}
@@ -1863,40 +2265,75 @@
         }).join('')}
       </div>`;
 
-    // Wire base marks & snap toggle
     document.getElementById('ex-snap-cq').onchange = e => {
       sub.snapCQ10 = e.target.checked;
       saveState(); renderSubExams(body, cls, sub);
     };
-    const updateBaseMarks = () => {
-      const cq = clampInt(document.getElementById('base-cq').value, 0, 200, 0);
-      const sh = clampInt(document.getElementById('base-short').value, 0, 200, 0);
-      const mcq = clampInt(document.getElementById('base-mcq').value, 0, 200, 0);
-      const pr = clampInt(document.getElementById('base-prac').value, 0, 200, 0);
-      sub.marksBreakdown = { cq, short: sh, mcq, practical: pr, total: cq + sh + mcq + pr || 100 };
-      saveState(); renderSubExams(body, cls, sub);
-    };
-    ['base-cq','base-short','base-mcq','base-prac'].forEach(id => { document.getElementById(id).onchange = updateBaseMarks; });
 
-    // Wire per-tier custom marks editor
-    const saveTierEdit = tierKey => {
-      const cq = clampInt(body.querySelector(`[data-tm-cq="${tierKey}"]`).value, 0, 200, 0);
-      const sh = clampInt(body.querySelector(`[data-tm-short="${tierKey}"]`).value, 0, 200, 0);
-      const mcq = clampInt(body.querySelector(`[data-tm-mcq="${tierKey}"]`).value, 0, 200, 0);
-      const pr = clampInt(body.querySelector(`[data-tm-prac="${tierKey}"]`).value, 0, 200, 0);
-      const note = body.querySelector(`[data-tm-note="${tierKey}"]`).value.trim();
-      sub.examMarks[tierKey] = { cq, short: sh, mcq, practical: pr, note };
-      if (tierKey === 'term' && (cq + sh + mcq + pr) > 0) {
-        sub.marksBreakdown = { cq, short: sh, mcq, practical: pr, total: cq + sh + mcq + pr };
-      }
+    document.getElementById('apply-marks-tpl').onclick = () => {
+      const tplId = document.getElementById('marks-tpl-sel').value;
+      const tpl = templates.find(x => x.id === tplId);
+      if (!tpl) return;
+      const hasCustom = Object.keys(sub.examMarks || {}).length > 0 || (sub.modelConfigs || []).some(mc => Array.isArray(mc.customItems) && mc.customItems.length);
+      if (hasCustom && !confirm('টেমপ্লেট প্রয়োগ করলে কাস্টম ২০/৫০/মডেল মানবণ্টনগুলো নতুন টেমপ্লেট অনুযায়ী অটো রিসেট হবে। এগিয়ে যাবেন?')) return;
+      sub.marksItems = tpl.items.map((it, i) => ({ ...it, id: uid('mi') + '_' + i }));
+      sub.marksBreakdown = deriveBreakdownFromItems(sub.marksItems);
+      sub.examMarks = {};
+      (sub.modelConfigs || []).forEach(mc => { mc.customItems = null; });
+      saveState();
+      toast(`"${tpl.label}" প্রয়োগ হয়েছে! ২০ ও ৫০ মার্ক স্বয়ংক্রিয়ভাবে আপডেট হয়েছে ✓`);
+      renderSubExams(body, cls, sub);
+    };
+
+    document.getElementById('add-base-mi').onclick = () => {
+      sub.marksItems = getBaseMarksItems(sub);
+      const lastSec = sub.marksItems[sub.marksItems.length - 1]?.section || 'নির্মিতি অংশ';
+      sub.marksItems.push({ id: uid('mi'), section: lastSec, name: 'নতুন প্রশ্ন/অংশ', choice: '', marks: 10, type: 'written' });
+      syncSubjectBreakdown(sub);
       saveState(); renderSubExams(body, cls, sub);
     };
-    ['cq','short','mcq','prac','note'].forEach(f => {
-      body.querySelectorAll(`[data-tm-${f}]`).forEach(el => el.onchange = () => saveTierEdit(el.getAttribute(`data-tm-${f}`)));
+
+    const bindBaseRowEdit = (attr, field, isNum) => {
+      body.querySelectorAll(`[${attr}]`).forEach(el => {
+        el.onchange = () => {
+          const i = Number(el.getAttribute(attr));
+          sub.marksItems = getBaseMarksItems(sub);
+          if (!sub.marksItems[i]) return;
+          sub.marksItems[i][field] = isNum ? clampInt(el.value, 0, 200, 0) : el.value.trim();
+          syncSubjectBreakdown(sub);
+          saveState(); renderSubExams(body, cls, sub);
+        };
+      });
+    };
+    bindBaseRowEdit('data-bmi-sec', 'section', false);
+    bindBaseRowEdit('data-bmi-name', 'name', false);
+    bindBaseRowEdit('data-bmi-choice', 'choice', false);
+    bindBaseRowEdit('data-bmi-type', 'type', false);
+    bindBaseRowEdit('data-bmi-marks', 'marks', true);
+
+    body.querySelectorAll('button[data-bmi-del]').forEach(b => b.onclick = () => {
+      sub.marksItems = getBaseMarksItems(sub);
+      if (sub.marksItems.length <= 1) return toast('কমপক্ষে ১টি মানবণ্টন আইটেম থাকতে হবে।', 'warn');
+      sub.marksItems.splice(Number(b.dataset.bmiDel), 1);
+      syncSubjectBreakdown(sub);
+      saveState(); renderSubExams(body, cls, sub);
+    });
+
+    body.querySelectorAll('button[data-edit-tier-modal]').forEach(b => b.onclick = () => {
+      openMarksTierEditorModal(sub, b.dataset.editTierModal, b.dataset.tierTitle, () => renderSubExams(body, cls, sub));
     });
     body.querySelectorAll('button[data-reset-tier]').forEach(b => b.onclick = () => {
       delete sub.examMarks[b.dataset.resetTier];
       saveState(); toast('স্বয়ংক্রিয় অনুপাতে ফিরে এসেছে ✓'); renderSubExams(body, cls, sub);
+    });
+    body.querySelectorAll('button[data-edit-model-marks]').forEach(b => b.onclick = () => {
+      openModelMarksEditorModal(sub, Number(b.dataset.editModelMarks), () => renderSubExams(body, cls, sub));
+    });
+    body.querySelectorAll('button[data-reset-model-marks]').forEach(b => b.onclick = () => {
+      const mNo = Number(b.dataset.resetModelMarks);
+      const mc = sub.modelConfigs.find(x => Number(x.modelNo) === mNo);
+      if (mc) mc.customItems = null;
+      saveState(); toast(`মডেল-${toBn(mNo)} সাধারণ মানবণ্টনে ফিরে এসেছে ✓`); renderSubExams(body, cls, sub);
     });
 
     document.getElementById('ex-fullbook-chk').onchange = e => {
@@ -1976,7 +2413,9 @@
       if (tpl === 'form' || tpl === 'parent') {
         const exRows = state.exams.map(e => {
           const info = getExamDisplayInfo(sub, e);
-          const mLine = formatMarksCompact(getSubjectMarksTier(sub, e.type === 'model' ? 'model' : 'term'));
+          const mLine = e.type === 'model'
+            ? formatMarksLineForModel(sub, e.num)
+            : formatMarksItemsLine(getSubjectMarksItemsTier(sub, 'term').items);
           let syl = '';
           if (e.type === 'model') {
             const halfChs = getModelHalfChapters(sub, e.num);
@@ -1993,7 +2432,7 @@
         const chRows = (sub.chapters || []).map((c, i) => `<tr><td>${toBn(c.num || i + 1)}. ${esc(c.name)}</td><td>${esc(c.groupCode || '—')}</td><td>টার্ম-${toBn(c.term)}</td><td>${toBn(c.lectures || 0)}</td><td>${toBn(c.ct || 0)}</td><td>${esc(c.concept || '')}</td></tr>`).join('');
         return head + marksTable +
           `<div style="font-weight:700;font-size:12px;margin:8px 0 3px;">[খ] ৪টি সাময়িক পরীক্ষা ও ৪টি মধ্যবর্তী মডেল পরীক্ষার সময়সূচি</div>
-          <table><thead><tr><th>পরীক্ষা</th><th>ধরন ও মানবণ্টন</th><th>তারিখ ও কার্যদিবস</th><th>সিলেবাস পরিসর</th></tr></thead><tbody>${exRows}</tbody></table>
+          <table><thead><tr><th>পরীক্ষা</th><th>ধরন ও অংশভিত্তিক মানবণ্টন</th><th>তারিখ ও কার্যদিবস</th><th>সিলেবাস পরিসর</th></tr></thead><tbody>${exRows}</tbody></table>
           <div style="font-weight:700;font-size:12px;margin:8px 0 3px;">[গ] অধ্যায়ভিত্তিক বিস্তারিত লেকচার ছক (মোট ${toBn((sub.chapters || []).length)}টি অধ্যায়)</div>
           <table><thead><tr><th>অধ্যায়</th><th>বিভাগ</th><th>টার্ম</th><th>লেকচার</th><th>CT</th><th>আলোচনা/ধারণা</th></tr></thead><tbody>${chRows}</tbody></table>
           <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;"><span>শ্রেণি শিক্ষক: ______________</span><span>প্রধান শিক্ষক: ${esc(state.settings.principalName || '______________')}</span></div>`;
@@ -2009,21 +2448,25 @@
           <table><thead><tr><th>অধ্যায়</th><th>টার্ম ও অবস্থান</th><th>বিভাগ</th><th>অধ্যায় পরীক্ষা</th><th>প্রধান শিক্ষকের মন্তব্য</th></tr></thead><tbody>${chRows}</tbody></table>`;
       }
 
-      // শিক্ষক কপি (স্বাক্ষরসহ): উপরে [ক] মানবণ্টন ছক + প্রতিটি পরীক্ষার ঠিক আগে মানবণ্টন রিমাইন্ডার সারি
+      // শিক্ষক কপি (স্বাক্ষরসহ): উপরে হুবহু [ক] মানবণ্টন ছক + প্রতিটি পরীক্ষার শুরুতে একবার ব্যানার সারি + পরিষ্কার দিন ১/৪, ২/৪
       const active = sched.filter(x => x.kind !== 'friday' && x.kind !== 'holiday');
       const shownEx = new Set();
       const rowsArr = [];
       active.forEach(r => {
         if ((r.kind === 'model' || r.kind === 'term') && r.exam && !shownEx.has(r.exam.id)) {
           shownEx.add(r.exam.id);
-          const mLine = r.marksLine || formatMarksLine(getSubjectMarksTier(sub, r.kind === 'model' ? 'model' : 'term'));
-          rowsArr.push(`<tr class="bw-marks-row"><td colspan="4">পরীক্ষার পূর্বে মানবণ্টন — ${esc(r.examDisplayName || r.exam.name)} (${toBn(r.exam.days)} কার্যদিবস): ${esc(mLine)}</td></tr>`);
+          const mLine = r.marksLine || formatMarksItemsLine(getSubjectMarksItemsTier(sub, r.kind === 'model' ? 'model' : 'term').items);
+          const customTag = r.isPerModelMarks ? ' [কাস্টম মানবণ্টন]' : '';
+          rowsArr.push(`<tr class="bw-marks-row"><td colspan="4">📌 ${esc(r.examDisplayName || r.exam.name)} (${toBn(r.exam.days)} কার্যদিবস)${customTag} — মানবণ্টন: <span style="font-weight:500;">${esc(mLine)}</span>${r.syllabusNote ? `<br><span style="font-weight:500;">সিলেবাস: ${esc(r.syllabusNote)}</span>` : ''}</td></tr>`);
         }
         const lg = r.log || {};
+        const mainText = (r.kind === 'model' || r.kind === 'term')
+          ? `<b>${esc(r.text)}</b>${r.subNote ? `<br><span class="bw-sub-note">${esc(r.subNote)}</span>` : ''}${lg.note ? `<br><i>নোট: ${esc(lg.note)}</i>` : ''}`
+          : `${esc(r.text)}${lg.note ? `<br><i>নোট: ${esc(lg.note)}</i>` : ''}`;
         rowsArr.push(`<tr>
           <td style="white-space:nowrap;">${formatBnShort(r.date)} (${BN_DAYS_SHORT[getDow(r.date)]})</td>
-          <td>${esc(r.text)}${lg.note ? `<br><i>নোট: ${esc(lg.note)}</i>` : ''}</td>
-          <td style="text-align:center;">${lg.done ? '✓' : '☐'}</td>
+          <td>${mainText}</td>
+          <td style="text-align:center;">${(r.kind === 'model' || r.kind === 'term') ? '—' : (lg.done ? '✓' : '☐')}</td>
           <td style="height:24px;text-align:center;">${lg.sig ? `<img src="${lg.sig}" style="height:20px;">` : ''}</td>
         </tr>`);
       });
@@ -2052,6 +2495,22 @@
 
   function copyOfficialTextForm(cls, sub) {
     const fullBook = isClass10FullBook(sub);
+    const chInfo = getSubjectMarksItemsTier(sub, 'chapter');
+    const mdInfo = getSubjectMarksItemsTier(sub, 'model');
+    const tmInfo = getSubjectMarksItemsTier(sub, 'term');
+
+    const formatItemsText = (items) => {
+      const groups = groupItemsBySection(items);
+      const out = [];
+      groups.forEach(g => {
+        out.push(`  • ${g.section}: ${toBn(g.subtotal)} নম্বর`);
+        g.items.forEach(it => {
+          out.push(`      - ${it.name}${it.choice ? ` (${it.choice})` : ''}: ${toBn(it.marks)} নম্বর`);
+        });
+      });
+      return out;
+    };
+
     const lines = [
       '====================================================================',
       '                  বার্ষিক লেকচার ও পরীক্ষা প্ল্যান ফর্ম',
@@ -2063,19 +2522,23 @@
       `মোট অধ্যায়      : ${toBn((sub.chapters || []).length)} টি`,
       `কার্যদিবস        : ${formatBnDate(state.settings.startDate)} হতে ${formatBnDate(state.settings.endDate)} (শুধু শুক্রবার বন্ধ)`,
       '',
-      '[ক] ৩-স্তরের টাইপভিত্তিক মানবণ্টন (২০ / ৫০ / ১০০ মার্ক)',
-      `- অধ্যায়ভিত্তিক পরীক্ষা : ${formatMarksLine(getSubjectMarksTier(sub, 'chapter'))}`,
-      `- মধ্যবর্তী মডেল পরীক্ষা : ${formatMarksLine(getSubjectMarksTier(sub, 'model'))}`,
-      `- সেমিস্টার/নির্বাচনী    : ${formatMarksLine(getSubjectMarksTier(sub, 'term'))}`,
+      `[ক-১] মূল / সেমিস্টার মানবণ্টন (মোট ${toBn(tmInfo.total)} নম্বর)`,
+      ...formatItemsText(tmInfo.items),
+      '',
+      `[ক-২] মধ্যবর্তী মডেল পরীক্ষা (মোট ${toBn(mdInfo.total)} নম্বর)`,
+      ...formatItemsText(mdInfo.items),
+      '',
+      `[ক-৩] অধ্যায়ভিত্তিক ক্লাস পরীক্ষা (মোট ${toBn(chInfo.total)} নম্বর)`,
+      ...formatItemsText(chInfo.items),
       '',
       '[খ] ৪টি সাময়িক ও ৪টি মধ্যবর্তী মডেল পরীক্ষার সময়সূচি',
       ...state.exams.map(e => {
         const info = getExamDisplayInfo(sub, e);
         if (e.type === 'model') {
           const half = getModelHalfChapters(sub, e.num);
-          return `- ${info.name}: ${formatBnDate(e.start)}–${formatBnDate(e.end)} | ${toBn(e.days)} দিন | ${formatMarksCompact(getSubjectMarksTier(sub,'model'))} | অধ্যায়: ${half.map(c => c.name).join(', ') || 'সম্পূর্ণ বই'}`;
+          return `- ${info.name}: ${formatBnDate(e.start)}–${formatBnDate(e.end)} | ${toBn(e.days)} দিন | ${formatMarksLineForModel(sub, e.num)} | অধ্যায়: ${half.map(c => c.name).join(', ') || 'সম্পূর্ণ বই'}`;
         }
-        return `- ${info.name}: ${formatBnDate(e.start)}–${formatBnDate(e.end)} | ${toBn(e.days)} দিন | ${formatMarksCompact(getSubjectMarksTier(sub,'term'))}`;
+        return `- ${info.name}: ${formatBnDate(e.start)}–${formatBnDate(e.end)} | ${toBn(e.days)} দিন | মোট ${toBn(tmInfo.total)} নম্বর`;
       }),
       '',
       '[গ] অধ্যায়ভিত্তিক বিস্তারিত লেকচার ছক',
@@ -2083,6 +2546,8 @@
     ];
     navigator.clipboard?.writeText(lines.join('\n')).then(() => toast('অফিসিয়াল ফর্ম টেক্সট কপি হয়েছে ✓')).catch(() => toast('কপি করতে পারেননি, প্রিন্ট/PDF ব্যবহার করুন।', 'warn'));
   }
+// === [END OF PART 2 / 3 — এখানে পার্ট ৩ পেস্ট করুন] ===
+    // === [PART 3 / 3 — এখানে পার্ট ২-এর ঠিক নিচে পেস্ট করুন] ===
 
   // ==================== 3. ROUTINE BUILDER ====================
   function renderRoutineTab(main) {
@@ -2215,7 +2680,7 @@
 
   function renderRoutinePrint(body) {
     const cid = state.ui.routineClassId || 'c10';
-    const cls = CLASSES.find(c => c.id === cid);
+    const cls = CLASSES.find(c => c.id === cid) || CLASSES[0];
     const classPeriods = state.periods.filter(p => !p.isBreak);
     const html = `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px;">
       <div style="font-size:18px;font-weight:700;">${esc(state.settings.schoolName)}</div>
@@ -2405,7 +2870,7 @@
     const eMap = getExamDayMap();
     const allDates = getAllDates(state.settings.startDate, state.settings.endDate);
     const months = [...new Set(allDates.map(d => Number(d.split('-')[1])))];
-    // বাগ ফিক্স: শুরুর তারিখ জানুয়ারি বাদে অন্য মাসে হলে ফাঁকা প্রিভিউ এড়াতে প্রথম সচল মাস নির্বাচন
+    // বাগ ফিক্স: শুরুর তারিখ জানুয়ারি বাদে অন্য মাসে হলে প্রথম সচল মাস নির্বাচন
     if (!months.includes(Number(state.ui.blankMonth))) state.ui.blankMonth = months[0] || 1;
     const mode = state.ui.blankMode || 'blank';
 
@@ -2419,10 +2884,10 @@
           const ex = eMap[d];
           const label = dow === 5 ? 'সাপ্তাহিক ছুটি (শুক্রবার)'
                       : hol ? `ছুটি: ${hol.map(x => x.name).join(', ')}`
-                      : ex ? `${ex.name} (দিন ${toBn(ex.dayNum)}/${toBn(ex.days)})${ex.type === 'model' ? ` • ৫০ মার্ক` : ` • ১০০ মার্ক`}`
+                      : ex ? `${ex.name} (দিন ${toBn(ex.dayNum)}/${toBn(ex.days)})`
                       : (mode === 'prefill' ? 'ক্লাস দিন' : '');
           const bg = dow === 5 || hol ? 'background:#efefef;' : (ex ? 'background:#f7f7f7;font-weight:700;' : '');
-          return `<tr style="${bg}"><td style="width:18%;white-space:nowrap;">${toBn(parseISO(d).getDate())} ${BN_MONTHS[m - 1]} (${BN_DAYS_SHORT[dow]})</td><td style="width:34%;">${esc(label)}</td><td style="width:30%;height:20px;"></td><td style="width:18%;"></td></tr>`;
+          return `<tr style="${bg}"><td style="width:18%;white-space:nowrap;">${toBn(parseISO(d).getDate())} ${BN_MONTHS[m - 1]} (${BN_DAYS_SHORT[dow]})</td><td style="width:34%;">${esc(label)}${ex ? `<br><span class="bw-sub-note">${ex.type === 'model' ? 'বিভিন্ন বিষয়ের মডেল পরীক্ষা (সাধারণ ৫০ মার্ক)' : 'বিভিন্ন বিষয়ের সাময়িক পরীক্ষা (সাধারণ ১০০ মার্ক)'}</span>` : ''}</td><td style="width:30%;height:20px;"></td><td style="width:18%;"></td></tr>`;
         }).join('');
         return `<div class="${idx < targetMonths.length - 1 ? 'page-break' : ''}">
           <div style="text-align:center;border-bottom:2px solid #000;padding-bottom:4px;margin-bottom:6px;">
@@ -2482,7 +2947,7 @@
     const lines = ['তারিখ,বার,স্থিতি,আলোচনা,স্বাক্ষর'];
     allDates.forEach(d => {
       const dow = getDow(d);
-      const st = dow === 5 ? 'সাপ্তাহিক ছুটি (শুক্রবার)' : hMap[d] ? ('ছুটি: ' + hMap[d].map(x => x.name).join(' / ')) : eMap[d] ? eMap[d].name : 'ক্লাস';
+      const st = dow === 5 ? 'সাপ্তাহিক ছুটি (শুক্রবার)' : hMap[d] ? ('ছুটি: ' + hMap[d].map(x => x.name).join(' / ')) : eMap[d] ? `${eMap[d].name} (দিন ${toBn(eMap[d].dayNum)}/${toBn(eMap[d].days)})` : 'ক্লাস';
       lines.push(`"${d}","${BN_DAYS[dow]}","${st}","",""`);
     });
     downloadFile('\uFEFF' + lines.join('\n'), 'success_kindergarten_school_calendar_2027.csv', 'text/csv;charset=utf-8');
@@ -2499,6 +2964,9 @@
       const notes = Object.entries(s.logs || {}).filter(([, v]) => v && v.note).slice(-3).map(([d, v]) => `${formatBnShort(d)}: ${v.note}`).join(' | ');
       const m1Half = getModelHalfChapters(s, 1).map(c => c.name).join(', ');
       const fullBook = isClass10FullBook(s);
+      const chInfo = getSubjectMarksItemsTier(s, 'chapter');
+      const mdInfo = getModelMarksItems(s, 1);
+      const tmInfo = getSubjectMarksItemsTier(s, 'term');
       return `<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="font-bold text-sm text-emerald-900">${esc(cls?.name || '')} — ${esc(s.name)} ${fullBook ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-900 font-semibold">SSC ৩-টার্ম</span>' : ''}</div>
@@ -2506,23 +2974,26 @@
         </div>
         <div class="text-xs text-slate-600">শিক্ষক: ${esc(s.teacher || 'নির্ধারিত নয়')} • মোট অধ্যায়: <strong>${toBn((s.chapters || []).length)}</strong> • অধ্যায় পরীক্ষা সম্পন্ন: <strong>${toBn(chDone)}</strong></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10px]">
-          <div class="p-1.5 rounded bg-amber-50 border border-amber-200"><strong>অধ্যায় (২০):</strong> ${esc(formatMarksCompact(getSubjectMarksTier(s,'chapter')))}</div>
-          <div class="p-1.5 rounded bg-purple-50 border border-purple-200"><strong>মডেল (৫০):</strong> ${esc(formatMarksCompact(getSubjectMarksTier(s,'model')))}</div>
-          <div class="p-1.5 rounded bg-indigo-50 border border-indigo-200"><strong>সেমিস্টার (১০০):</strong> ${esc(formatMarksCompact(getSubjectMarksTier(s,'term')))}</div>
+          <div class="p-1.5 rounded bg-amber-50 border border-amber-200"><strong>অধ্যায় (${toBn(chInfo.total)}):</strong> ${esc(formatMarksItemsCompact(chInfo.items))}</div>
+          <div class="p-1.5 rounded bg-purple-50 border border-purple-200"><strong>মডেল-১ (${toBn(mdInfo.total)}${mdInfo.isPerModel ? ' কাস্টম' : ''}):</strong> ${esc(formatMarksItemsCompact(mdInfo.items))}</div>
+          <div class="p-1.5 rounded bg-indigo-50 border border-indigo-200"><strong>সেমিস্টার (${toBn(tmInfo.total)}):</strong> ${esc(formatMarksItemsCompact(tmInfo.items))}</div>
         </div>
-        <div class="text-[11px] text-purple-900 bg-purple-50/70 border border-purple-200 p-2 rounded-lg"><strong>মডেল-১ (টার্ম-১ এর ১ম অর্ধেক):</strong> ${esc(m1Half || 'অধ্যায় যুক্ত নেই')}</div>
+        <div class="text-[11px] text-purple-900 bg-purple-50/70 border border-purple-200 p-2 rounded-lg space-y-0.5">
+          <div><strong>মডেল-১ সিলেবাস:</strong> ${esc(m1Half || 'অধ্যায় যুক্ত নেই')}</div>
+          <div class="text-[10.5px]"><strong>মডেল-১ মানবণ্টন:</strong> ${esc(formatMarksItemsLine(mdInfo.items))}</div>
+        </div>
         <div class="text-[11px] bg-slate-50 p-2 rounded-lg border border-slate-100 text-slate-700">${esc(notes || 'সাম্প্রতিক কোনো শিক্ষকের নোট এখনো জমা হয়নি।')}</div>
       </div>`;
     }).join('');
     main.innerHTML = `
       <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
         <h2 class="text-base font-bold text-emerald-900">প্রধান শিক্ষকের প্রশ্ন প্রস্তুতি ও অগ্রগতি হাব</h2>
-        <p class="text-xs text-slate-600">সব শ্রেণির ৩-স্তরের মানবণ্টন (২০ / ৫০ / ১০০ মার্ক), কোন অধ্যায় পর্যন্ত পড়ানো হয়েছে এবং প্রতিটি মধ্যবর্তী মডেলের সিলেবাস এক নজরে দেখে প্রশ্ন তৈরি করুন।</p>
+        <p class="text-xs text-slate-600">সব শ্রেণির হুবহু অংশভিত্তিক মানবণ্টন (২০ / ৫০ / ১০০ মার্ক), কোন অধ্যায় পর্যন্ত পড়ানো হয়েছে এবং প্রতিটি মধ্যবর্তী মডেলের সিলেবাস ও মানবণ্টন এক নজরে দেখে প্রশ্ন তৈরি করুন।</p>
       </div>
       <div class="space-y-2.5">${rows || '<p class="text-xs text-slate-500">কোনো সাবজেক্ট যুক্ত নেই।</p>'}</div>`;
   }
 
-  // ==================== 7. SCREENSHOT AI (Per-Image Full OCR + 3-Tier Marks Preview + SSC 3-Term) ====================
+  // ==================== 7. SCREENSHOT AI (Per-Image Full OCR + Exact marksItems Extraction) ====================
   function renderAITab(main) {
     const mode = state.ui.aiMode || 'image';
     const scanMode = state.ui.aiScanMode || 'per-image';
@@ -2536,8 +3007,8 @@
 
     main.innerHTML = `
       <div class="bg-gradient-to-br from-emerald-800 to-indigo-900 text-white rounded-2xl p-4 shadow-sm space-y-1">
-        <h2 class="text-base font-bold">স্ক্রিনশট AI (প্রতিটি ছবি সম্পূর্ণ স্ক্যান) ও অফলাইন পার্সার</h2>
-        <p class="text-xs text-emerald-100">গদ্য, কবিতা, উপন্যাস, নাটক বা গণিতের সব অধ্যায় যেন একটিও বাদ না পড়ে সেজন্য প্রতিটি ছবি আলাদাভাবে হাই-রেজল্যুশনে স্ক্যান ও মার্জ করা হয় এবং ৩-স্তরের মানবণ্টন (২০/৫০/১০০) স্বয়ংক্রিয়ভাবে তৈরি হয়।</p>
+        <h2 class="text-base font-bold">স্ক্রিনশট AI (হুবহু মানবণ্টন ছক + সব অধ্যায় স্ক্যান) ও অফলাইন পার্সার</h2>
+        <p class="text-xs text-emerald-100">বাংলা ২য় পত্রের মতো বহুনির্বাচনি/নির্মিতি অংশের প্রতিটি উপ-অংশ (অনুচ্ছেদ, চিঠিপত্র, সারাংশ, ভাবসম্প্রসারণ, প্রতিবেদন, রচনা) হুবহু স্ক্যান করে ২০/৫০/১০০ মার্কে সাজায় এবং সূচিপত্রের কোনো অধ্যায় বাদ দেয় না।</p>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
@@ -2578,7 +3049,7 @@
             </select>
           </label>
           <label class="text-xs font-semibold">সাবজেক্টের নাম
-            <input id="ai-sub-name" value="${esc(aiTargetSubjectName)}" placeholder="যেমন: বাংলা ১ম পত্র" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-normal">
+            <input id="ai-sub-name" value="${esc(aiTargetSubjectName)}" placeholder="যেমন: বাংলা ২য় পত্র" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-normal">
           </label>
         </div>
         ${aiTargetClassId === 'c10' ? `<div class="text-[11px] text-indigo-900 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-lg">★ দশম শ্রেণি নির্বাচিত: সব অধ্যায় স্বয়ংক্রিয়ভাবে <strong>প্রাক-নির্বাচনীর আগেই (টার্ম ১, ২ ও ৩)</strong> ভাগ হবে এবং টার্ম-৪ হবে সম্পূর্ণ বই রিভিশন ও টেস্ট পরীক্ষা।</div>` : ''}
@@ -2609,13 +3080,13 @@
                   <button data-rm-file="${i}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/75 text-white text-xs font-bold">×</button>
                   <div class="p-1.5 text-[10px] space-y-1">
                     <div class="font-semibold truncate">${esc(f.name)}</div>
-                    ${f.scanErr ? `<div class="text-red-700 font-bold">⚠ ত্রুটি</div>` : f.scanCount !== undefined ? `<div class="text-emerald-800 font-bold">✓ ${esc(f.scanRole || '')} ${toBn(f.scanCount)}টি অধ্যায়</div>` : `<div class="text-slate-400">স্ক্যানের জন্য প্রস্তুত</div>`}
+                    ${f.scanErr ? `<div class="text-red-700 font-bold">⚠ ত্রুটি</div>` : f.scanCount !== undefined ? `<div class="text-emerald-800 font-bold">✓ ${esc(f.scanRole || '')}${f.scanRole === 'মানবণ্টন' && f.scanMarksCount ? ` (${toBn(f.scanMarksCount)}টি অংশ)` : ` ${toBn(f.scanCount)}টি অধ্যায়`}</div>` : `<div class="text-slate-400">স্ক্যানের জন্য প্রস্তুত</div>`}
                     ${aiPerImageResults.length ? `<button data-rescan-file="${i}" ${aiRunning ? 'disabled' : ''} class="w-full py-0.5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-semibold">আবার স্ক্যান</button>` : ''}
                   </div>
                 </div>`).join('')}
-              </div>` : '<p class="text-[11px] text-slate-500">মানবণ্টন ও সূচিপত্রের (গদ্য, কবিতা, উপন্যাস, নাটক ইত্যাদি) ১–৮টি পরিষ্কার স্ক্রিনশট দিন।</p>'}
+              </div>` : '<p class="text-[11px] text-slate-500">মানবণ্টন ও সূচিপত্রের (ব্যাকরণ, নির্মিতি, গদ্য, কবিতা, উপন্যাস, নাটক ইত্যাদি) ১–৮টি পরিষ্কার স্ক্রিনশট দিন।</p>'}
             <button id="ai-run-btn" ${aiRunning ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-400 text-white font-bold text-sm shadow-sm transition">
-              ${aiRunning ? `বিশ্লেষণ চলছে... (${toBn(aiTimerSec)} সেকেন্ড)` : 'Gemini AI দিয়ে সবগুলো অধ্যায় বিশ্লেষণ করুন'}
+              ${aiRunning ? `বিশ্লেষণ চলছে... (${toBn(aiTimerSec)} সেকেন্ড)` : 'Gemini AI দিয়ে মানবণ্টন ও সব অধ্যায় বিশ্লেষণ করুন'}
             </button>
           </div>
         ` : `
@@ -2657,7 +3128,7 @@
       ${aiError ? `
         <div class="bg-red-50 border border-red-300 rounded-2xl p-3.5 space-y-2 text-xs text-red-900">
           <div class="font-bold">⚠️ সমস্যা হয়েছে: ${esc(aiError)}</div>
-          <p class="text-[11px]">সমাধান: <strong>Technical Log</strong> দেখুন। যে ছবির পাশে <strong>⚠ ত্রুটি</strong> আছে তাতে <strong>আবার স্ক্যান</strong> চাপুন, অথবা নিচের রিভিউ বক্স থেকে মিসিং অধ্যায়গুলো সরাসরি পেস্ট/যোগ করুন।</p>
+          <p class="text-[11px]">সমাধান: <strong>Technical Log</strong> দেখুন। যে ছবির পাশে <strong>⚠ ত্রুটি</strong> আছে তাতে <strong>আবার স্ক্যান</strong> চাপুন, অথবা নিচের রিভিউ বক্স থেকে মিসিং অধ্যায় বা মানবণ্টন আইটেম সরাসরি যোগ করুন।</p>
         </div>` : ''}
 
       ${aiLogs.length ? `
@@ -2734,10 +3205,14 @@
   }
 
   function renderAIDraftCardHTML() {
-    const mb = aiDraft.marksBreakdown || { cq:50, mcq:30, short:20, practical:0, total:100 };
-    const chMB = computeScaledMarks(mb, 20, true);
-    const mdMB = computeScaledMarks(mb, 50, true);
-    const tmMB = computeScaledMarks(mb, mb.total || 100, true);
+    if (!Array.isArray(aiDraft.marksItems) || !aiDraft.marksItems.length) {
+      aiDraft.marksItems = buildItemsFromBreakdown(aiDraft.marksBreakdown);
+    }
+    const baseItems = aiDraft.marksItems;
+    const baseTotal = baseItems.reduce((s, it) => s + (Number(it.marks) || 0), 0);
+    const chItems = scaleMarksItems(baseItems, 20, true);
+    const mdItems = scaleMarksItems(baseItems, 50, true);
+    const templates = getMarksTemplates();
     const isC10 = aiTargetClassId === 'c10';
 
     const grpMap = {};
@@ -2753,22 +3228,55 @@
     return `
       <div class="bg-white rounded-2xl border-2 border-emerald-600 p-3.5 shadow-md space-y-3">
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <h3 class="font-bold text-sm text-emerald-900">✓ বিশ্লেষণ প্রস্তুত — মোট ${toBn((aiDraft.chapters || []).length)}টি অধ্যায় (রিভিউ ও সেভ করুন)</h3>
+          <h3 class="font-bold text-sm text-emerald-900">✓ বিশ্লেষণ প্রস্তুত — ${toBn((aiDraft.chapters || []).length)}টি অধ্যায় ও ${toBn(baseItems.length)}টি মানবণ্টন অংশ</h3>
           <button id="draft-discard" class="text-xs text-red-600 font-semibold">বাতিল</button>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
-          <label class="col-span-2">সাবজেক্ট:<input id="dr-sub" value="${esc(aiDraft.subjectName)}" class="w-full px-2 py-1 rounded border border-slate-300 mt-0.5"></label>
-          <label>কোড:<input id="dr-code" value="${esc(aiDraft.code || '')}" class="w-full px-2 py-1 rounded border border-slate-300 mt-0.5"></label>
-          <label>সৃজনশীল:<input type="number" id="dr-cq" value="${mb.cq || 0}" class="w-full px-2 py-1 rounded border border-slate-300 mt-0.5"></label>
-          <label>সংক্ষিপ্ত:<input type="number" id="dr-short" value="${mb.short || 0}" class="w-full px-2 py-1 rounded border border-slate-300 mt-0.5"></label>
-          <label>বহুনির্বাচনি:<input type="number" id="dr-mcq" value="${mb.mcq || 0}" class="w-full px-2 py-1 rounded border border-slate-300 mt-0.5"></label>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <label class="sm:col-span-2">সাবজেক্ট:<input id="dr-sub" value="${esc(aiDraft.subjectName)}" class="w-full px-2 py-1.5 rounded border border-slate-300 mt-0.5"></label>
+          <label>কোড:<input id="dr-code" value="${esc(aiDraft.code || '')}" class="w-full px-2 py-1.5 rounded border border-slate-300 mt-0.5"></label>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10px]">
-          <div class="p-2 rounded-lg bg-amber-50 border border-amber-200"><strong>অধ্যায় পরীক্ষা (২০):</strong> ${esc(formatMarksLine(chMB))}</div>
-          <div class="p-2 rounded-lg bg-purple-50 border border-purple-200"><strong>মডেল পরীক্ষা (৫০):</strong> ${esc(formatMarksLine(mdMB))}</div>
-          <div class="p-2 rounded-lg bg-indigo-50 border border-indigo-200"><strong>সেমিস্টার (${toBn(tmMB.total)}):</strong> ${esc(formatMarksLine(tmMB))}</div>
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
+            <span class="font-bold text-emerald-900">হুবহু মানবণ্টন আইটেম (মোট: ${toBn(baseTotal)} নম্বর)</span>
+            <div class="flex gap-1.5 flex-wrap items-center">
+              <select id="dr-tpl-sel" class="px-2 py-1 rounded border border-slate-300 bg-white text-[11px]">
+                ${templates.map(tp => `<option value="${tp.id}">${esc(tp.label)}</option>`).join('')}
+              </select>
+              <button id="dr-apply-tpl" class="px-2 py-1 rounded bg-slate-800 text-white text-[11px] font-semibold">টেমপ্লেট</button>
+              <button id="dr-add-mi" class="px-2 py-1 rounded bg-emerald-700 text-white text-[11px] font-semibold">+ অংশ যোগ</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg bg-white">
+            <table class="w-full text-[11px] border-collapse">
+              <thead class="bg-slate-100">
+                <tr>
+                  <th class="p-1 border-b text-left min-w-[100px]">অংশ</th>
+                  <th class="p-1 border-b text-left min-w-[140px]">বিবরণ</th>
+                  <th class="p-1 border-b text-left min-w-[105px]">বিকল্প</th>
+                  <th class="p-1 border-b text-left min-w-[95px]">ধরন</th>
+                  <th class="p-1 border-b text-center min-w-[52px]">নম্বর</th>
+                  <th class="p-1 border-b text-center">×</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${baseItems.map((it, idx) => `<tr class="border-b border-slate-100">
+                  <td class="p-1"><input value="${esc(it.section)}" data-dr-mi-sec="${idx}" class="w-full px-1 py-0.5 border border-slate-200 rounded"></td>
+                  <td class="p-1"><input value="${esc(it.name)}" data-dr-mi-name="${idx}" class="w-full px-1 py-0.5 border border-slate-200 rounded"></td>
+                  <td class="p-1"><input value="${esc(it.choice)}" data-dr-mi-choice="${idx}" class="w-full px-1 py-0.5 border border-slate-200 rounded"></td>
+                  <td class="p-1"><select data-dr-mi-type="${idx}" class="w-full px-1 py-0.5 border border-slate-200 rounded">${MARKS_TYPES.map(mt => `<option value="${mt.value}" ${it.type === mt.value ? 'selected' : ''}>${esc(mt.label)}</option>`).join('')}</select></td>
+                  <td class="p-1"><input type="number" min="0" max="200" value="${it.marks}" data-dr-mi-marks="${idx}" class="w-full px-1 py-0.5 border border-slate-200 rounded text-center font-bold"></td>
+                  <td class="p-1 text-center"><button data-dr-mi-del="${idx}" class="text-red-600 font-bold">×</button></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-[10px]">
+            <div class="bw-sheet p-1.5 rounded bg-amber-50 border border-amber-200 overflow-x-auto">${buildExactMarksTableHTML(chItems, 'অধ্যায় পরীক্ষা (২০ মার্ক)', '')}</div>
+            <div class="bw-sheet p-1.5 rounded bg-purple-50 border border-purple-200 overflow-x-auto">${buildExactMarksTableHTML(mdItems, 'মডেল পরীক্ষা (৫০ মার্ক)', '')}</div>
+            <div class="bw-sheet p-1.5 rounded bg-indigo-50 border border-indigo-200 overflow-x-auto">${buildExactMarksTableHTML(baseItems, `সেমিস্টার / মূল (${toBn(baseTotal)} মার্ক)`, '')}</div>
+          </div>
         </div>
 
         <div class="text-[11px] bg-emerald-50 border border-emerald-200 p-2 rounded-lg space-y-1.5">
@@ -2802,7 +3310,7 @@
                 <td class="p-1 text-center text-slate-500">${toBn(i + 1)}</td>
                 <td class="p-1"><input value="${esc(c.name)}" data-dc-name="${i}" class="w-full min-w-[130px] px-1.5 py-0.5 border border-slate-200 rounded"></td>
                 <td class="p-1"><input value="${esc(c.groupCode || 'ক')}" data-dc-grp="${i}" class="w-10 px-1 py-0.5 border border-slate-200 rounded text-center"></td>
-                <!-- বাগ ফিক্স: দশম শ্রেণির জন্য শুধু ১, ২, ৩ টার্ম অপশন দেখানো (টার্ম-৪ স্বয়ংক্রিয়ভাবে পূর্ণ বই রিভিশন) -->
+                <!-- বাগ ফিক্স: দশম শ্রেণির জন্য শুধু ১, ২, ৩ টার্ম অপশন -->
                 <td class="p-1"><select data-dc-term="${i}" class="border border-slate-200 rounded">${(isC10 ? [1,2,3] : [1,2,3,4]).map(t => `<option value="${t}" ${clampInt(c.term, 1, isC10 ? 3 : 4, 1) === t ? 'selected' : ''}>${toBn(t)}</option>`).join('')}</select></td>
                 <td class="p-1"><input type="number" min="1" max="50" value="${c.lectures || 3}" data-dc-lec="${i}" class="w-11 px-1 py-0.5 border border-slate-200 rounded text-center"></td>
                 <td class="p-1 text-center"><button data-dc-del="${i}" class="text-red-600 font-bold">×</button></td>
@@ -2810,7 +3318,7 @@
             </tbody>
           </table>
         </div>
-        <button id="draft-save-btn" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm">প্ল্যানে সংরক্ষণ ও মানবণ্টনসহ রুটিন তৈরি করুন ✓</button>
+        <button id="draft-save-btn" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm">প্ল্যানে সংরক্ষণ ও হুবহু মানবণ্টনসহ রুটিন তৈরি করুন ✓</button>
       </div>`;
   }
 
@@ -2818,15 +3326,42 @@
     document.getElementById('draft-discard').onclick = () => { aiDraft = null; aiPerImageResults = []; renderAITab(main); };
     document.getElementById('dr-sub').onchange = e => { aiDraft.subjectName = e.target.value.trim(); };
     document.getElementById('dr-code').onchange = e => { aiDraft.code = e.target.value.trim(); };
-    const updMarks = () => {
-      const cq = clampInt(document.getElementById('dr-cq').value, 0, 200, 0);
-      const mcq = clampInt(document.getElementById('dr-mcq').value, 0, 200, 0);
-      const sh = clampInt(document.getElementById('dr-short').value, 0, 200, 0);
-      const pr = aiDraft.marksBreakdown?.practical || 0;
-      aiDraft.marksBreakdown = { cq, mcq, short: sh, practical: pr, total: cq + mcq + sh + pr || 100 };
+
+    document.getElementById('dr-apply-tpl').onclick = () => {
+      const tpl = getMarksTemplates().find(x => x.id === document.getElementById('dr-tpl-sel').value);
+      if (!tpl) return;
+      aiDraft.marksItems = tpl.items.map((it, i) => ({ ...it, id: uid('mi') + '_' + i }));
+      aiDraft.marksBreakdown = deriveBreakdownFromItems(aiDraft.marksItems);
       renderAITab(main);
     };
-    ['dr-cq','dr-mcq','dr-short'].forEach(id => { document.getElementById(id).onchange = updMarks; });
+    document.getElementById('dr-add-mi').onclick = () => {
+      const lastSec = aiDraft.marksItems?.[aiDraft.marksItems.length - 1]?.section || 'নির্মিতি অংশ';
+      aiDraft.marksItems.push({ id: uid('mi'), section: lastSec, name: 'নতুন প্রশ্ন', choice: '', marks: 10, type: 'written' });
+      aiDraft.marksBreakdown = deriveBreakdownFromItems(aiDraft.marksItems);
+      renderAITab(main);
+    };
+    const bindDrMi = (attr, field, isNum) => {
+      main.querySelectorAll(`[${attr}]`).forEach(el => {
+        el.onchange = () => {
+          const i = Number(el.getAttribute(attr));
+          if (!aiDraft.marksItems[i]) return;
+          aiDraft.marksItems[i][field] = isNum ? clampInt(el.value, 0, 200, 0) : el.value.trim();
+          aiDraft.marksBreakdown = deriveBreakdownFromItems(aiDraft.marksItems);
+          renderAITab(main);
+        };
+      });
+    };
+    bindDrMi('data-dr-mi-sec', 'section', false);
+    bindDrMi('data-dr-mi-name', 'name', false);
+    bindDrMi('data-dr-mi-choice', 'choice', false);
+    bindDrMi('data-dr-mi-type', 'type', false);
+    bindDrMi('data-dr-mi-marks', 'marks', true);
+    main.querySelectorAll('button[data-dr-mi-del]').forEach(b => b.onclick = () => {
+      if (aiDraft.marksItems.length <= 1) return toast('কমপক্ষে ১টি মানবণ্টন আইটেম রাখুন।', 'warn');
+      aiDraft.marksItems.splice(Number(b.dataset.drMiDel), 1);
+      aiDraft.marksBreakdown = deriveBreakdownFromItems(aiDraft.marksItems);
+      renderAITab(main);
+    });
 
     document.getElementById('draft-bal3-btn').onclick = () => {
       aiTargetClassId = 'c10';
@@ -2884,6 +3419,10 @@
         lectures: clampInt(c.lectures, 1, 50, 3), ct: clampInt(c.ct, 0, 10, 1),
         concept: c.concept || '', chExamDone: false
       }));
+      const cleanItems = (Array.isArray(aiDraft.marksItems) && aiDraft.marksItems.length)
+        ? aiDraft.marksItems.map((it, i) => normalizeMarksItem(it, i)).filter(it => it.marks > 0)
+        : buildItemsFromBreakdown(aiDraft.marksBreakdown);
+      const safeItems = cleanItems.length ? cleanItems : buildItemsFromBreakdown(null);
       const newSub = {
         id: uid('sub'),
         classId: clsId,
@@ -2892,7 +3431,8 @@
         teacher: '',
         fullBookBeforeTerm3: isC10,
         snapCQ10: true,
-        marksBreakdown: aiDraft.marksBreakdown || { cq:50, mcq:30, short:20, practical:0, total:100 },
+        marksItems: safeItems,
+        marksBreakdown: deriveBreakdownFromItems(safeItems),
         examMarks: {},
         groups: (aiDraft.groups && aiDraft.groups.length) ? aiDraft.groups : [{ id:uid('g'), code:'ক', name:'মূল অংশ', desc:'' }],
         chapters: cleanedChapters,
@@ -2900,6 +3440,7 @@
           modelNo: n,
           mode: (isC10 && n === 4) ? 'full-term' : 'first-half',
           chFrom: 1, chTo: 1, marks: 50,
+          customItems: null,
           discussion: (isC10 && n === 4)
             ? 'টেস্ট প্রস্তুতি: সম্পূর্ণ বইয়ের ওপর ৫০ মার্কের রিভিশন মডেল-৪।'
             : `মডেল-${toBn(n)}: টার্ম-${toBn(n)} (সাময়িক পরীক্ষার ১ম অর্ধেক) এর ওপর মধ্যবর্তী ৫০ মার্কের মডেল পরীক্ষা।`
@@ -2917,7 +3458,7 @@
       state.ui.planSubjectId = newSub.id;
       state.ui.planSubTab = 'exams';
       saveState();
-      toast(`সফল! ${toBn(cleanedChapters.length)}টি অধ্যায় ও ৩-স্তরের মানবণ্টনসহ সেভ হয়েছে ✓`);
+      toast(`সফল! ${toBn(cleanedChapters.length)}টি অধ্যায় ও হুবহু মানবণ্টনসহ সেভ হয়েছে ✓`);
       render();
     };
   }
@@ -2975,7 +3516,7 @@
     }
   }
 
-  // বাগ ফিক্স: ভাঙা Markdown URL ঠিক করে সরাসরি সঠিক Gemini API endpoint ব্যবহার
+  // বাগ ফিক্স: পরিষ্কার ও সঠিক Gemini ListModels URL
   async function fetchModelsForKey(apiKey) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
     const res = await fetchWithTimeout(url, { method: 'GET' }, 15000);
@@ -3056,7 +3597,7 @@
 
         addLog(`${labelPrefix} ${kObj.label} (${maskKey(kObj.key)}) → ${mName}`);
         try {
-          // বাগ ফিক্স: ভাঙা Markdown URL ঠিক করে সরাসরি সঠিক generateContent endpoint ব্যবহার
+          // বাগ ফিক্স: পরিষ্কার ও সঠিক Gemini generateContent URL
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(kObj.key)}`;
           let res = await fetchWithTimeout(url, {
             method: 'POST',
@@ -3181,7 +3722,9 @@
     const codes = ['ক','খ','গ','ঘ','ঙ','চ','ছ','জ'];
     const chapters = [];
     const seenChapters = new Set();
-    let marks = { cq:50, mcq:30, short:20, practical:0, total:100 };
+    let marks = { cq:50, mcq:30, short:20, written:0, practical:0, total:100 };
+    let marksItems = [];
+    let hasExactMarksItems = false;
     let hasMarksFound = false;
     let code = '';
 
@@ -3199,13 +3742,28 @@
       if (!res || !res.parsed) return;
       const p = res.parsed;
       if (!code && p.code) code = String(p.code).trim();
+
+      // হুবহু marksItems সংগ্রহকে সর্বোচ্চ অগ্রাধিকার (বিশেষ করে pageType === 'marks')
+      if (Array.isArray(p.marksItems) && p.marksItems.length) {
+        const cleaned = p.marksItems.map((it, idx) => normalizeMarksItem(it, idx)).filter(it => it.marks > 0);
+        const sum = cleaned.reduce((s, it) => s + it.marks, 0);
+        if (cleaned.length && sum > 0 && (p.pageType === 'marks' || !hasExactMarksItems)) {
+          marksItems = cleaned;
+          marks = deriveBreakdownFromItems(cleaned);
+          hasExactMarksItems = true;
+          hasMarksFound = true;
+        }
+      }
+
       const mb = p.marksBreakdown;
-      if (mb && (Number(mb.cq) + Number(mb.mcq) + Number(mb.short) + Number(mb.practical)) > 0 && (p.pageType === 'marks' || !hasMarksFound)) {
+      if (!hasExactMarksItems && mb && (Number(mb.cq) + Number(mb.mcq) + Number(mb.short) + Number(mb.written) + Number(mb.practical)) > 0 && (p.pageType === 'marks' || !hasMarksFound)) {
         const cq = clampInt(mb.cq, 0, 200, 0);
         const mcq = clampInt(mb.mcq, 0, 200, 0);
         const sh = clampInt(mb.short, 0, 200, 0);
+        const wr = clampInt(mb.written, 0, 200, 0);
         const pr = clampInt(mb.practical, 0, 200, 0);
-        marks = { cq, mcq, short: sh, practical: pr, total: clampInt(mb.total, 1, 300, cq + mcq + sh + pr || 100) };
+        marks = { cq, mcq, short: sh, written: wr, practical: pr, total: clampInt(mb.total, 1, 300, cq + mcq + sh + wr + pr || 100) };
+        marksItems = buildItemsFromBreakdown(marks);
         hasMarksFound = true;
       }
 
@@ -3247,37 +3805,50 @@
       }
     });
 
+    if (!marksItems.length) {
+      marksItems = buildItemsFromBreakdown(marks);
+      marks = deriveBreakdownFromItems(marksItems);
+    }
+
     const groups = Object.values(groupMap);
     if (!groups.length) groups.push({ id:uid('g'), code:'ক', name:'মূল অংশ', desc:'' });
-    // দশম শ্রেণি হলে স্বয়ংক্রিয়ভাবে ৩ টার্মে (প্রাক-নির্বাচনীর আগেই সম্পূর্ণ বই) বণ্টন!
     distributeChaptersBalanced(chapters, aiTargetClassId === 'c10' ? 3 : 4);
 
     return {
       subjectName: fallbackSubject || 'নতুন সাবজেক্ট',
       code,
       marksBreakdown: marks,
+      marksItems,
       groups,
       chapters
     };
   }
 
   function makePerImagePrompt(clsName, subName, imgNo, totalImgs) {
-    return `You are a high-accuracy Bengali OCR & Bangladesh NCTB textbook table-of-contents extractor for "${state.settings.schoolName}".
+    return `You are a high-accuracy Bengali OCR & Bangladesh NCTB textbook syllabus and marks-distribution extractor for "${state.settings.schoolName}".
 Inspect ONLY attached image #${imgNo} of ${totalImgs} for Class: "${clsName}", Subject: "${subName}".
 
 CRITICAL RULES:
-1. Read EVERY SINGLE ROW / LINE in this image from top to bottom. Do NOT skip, merge, truncate, or summarize ANY poem, story/prose, chapter, novel, or play!
-2. If this image contains 15-20+ poems or prose items, output ALL 15-20+ of them individually inside "chapters". Never stop early at 10 or 14.
-3. If this image is a Marks Distribution (মানবণ্টন) page, fill "marksBreakdown" accurately and set "pageType": "marks".
-4. Preserve section headings as "sectionName" (e.g., "গদ্য", "কবিতা", "পদ্য", "উপন্যাস", "নাটক", "সহপাঠ", "বীজগণিত", "জ্যামিতি", "ত্রিকোণমিতি", "পরিসংখ্যান").
-5. Do NOT invent items that are not printed in this image.
+1. If this image is a Marks Distribution (মানবণ্টন) page, set "pageType": "marks" and extract EVERY SINGLE ROW/SUB-ITEM EXACTLY as printed inside "marksItems"!
+   - Keep the exact parent section name in "section" (e.g., "বহুনির্বাচনি অংশ", "নির্মিতি অংশ", "সৃজনশীল অংশ", "ব্যবহারিক অংশ"). Strip trailing colons or subtotals from "section".
+   - Keep the exact Bengali description in "name" (e.g., "অনুচ্ছেদ রচনা", "চিঠিপত্র/দরখাস্ত/মানপত্র/পত্রিকায় প্রকাশের জন্য চিঠি", "সারাংশ বা সারমর্ম", "ভাবসম্প্রসারণ", "সংবাদ প্রতিবেদন", "প্রবন্ধ/রচনা লিখন").
+   - Put choice/instruction text in "choice" (e.g., "২টি থেকে ১টি", "৩টি থেকে ১টি", "৩০টি প্রশ্ন (প্রতি প্রশ্নের মান ১)").
+   - Put exact integer marks in "marks".
+   - Set "type" strictly to one of: "mcq", "cq", "short", "written", "practical". (Use "written" for নির্মিতি/রচনা/অনুচ্ছেদ/চিঠি/সারাংশ/ভাবসম্প্রসারণ/প্রতিবেদন/ভাবানুবাদ etc. — do NOT misclassify them as "cq"!).
+   - Also compute totals in "marksBreakdown". Do NOT invent chapters if the page only shows marks distribution.
+2. If this image is a Table of Contents / Chapters (সূচিপত্র) page, set "pageType": "chapters", and read EVERY SINGLE ROW/LINE from top to bottom. Do NOT skip, merge, truncate, or summarize ANY poem, story/prose, chapter, novel, or play!
+3. Preserve section headings as "sectionName" (e.g., "গদ্য", "কবিতা", "পদ্য", "উপন্যাস", "নাটক", "ব্যাকরণ", "নির্মিতি", "বীজগণিত", "জ্যামিতি").
 
 Return ONLY pure JSON in this exact format:
 {
-  "pageType": "chapters",
+  "pageType": "marks",
   "code": "",
-  "marksBreakdown": { "cq": 0, "mcq": 0, "short": 0, "practical": 0, "total": 0 },
-  "groups": [ { "code": "ক", "name": "গদ্য/কবিতা/ইত্যাদি", "desc": "" } ],
+  "marksItems": [
+    { "section": "বহুনির্বাচনি অংশ", "name": "ব্যাকরণ ও বাগধারা, বাক্য সংকোচন ও প্রবাদ-প্রবচন", "choice": "৩০টি প্রশ্ন (প্রতি প্রশ্নের নম্বর ১)", "marks": 30, "type": "mcq" },
+    { "section": "নির্মিতি অংশ", "name": "অনুচ্ছেদ রচনা", "choice": "২টি থেকে ১টি", "marks": 10, "type": "written" }
+  ],
+  "marksBreakdown": { "cq": 0, "mcq": 30, "short": 0, "written": 70, "practical": 0, "total": 100 },
+  "groups": [ { "code": "ক", "name": "গদ্য/ব্যাকরণ/ইত্যাদি", "desc": "" } ],
   "chapters": [
     { "name": "অধ্যায়/গল্প/কবিতার হুবহু নাম", "sectionName": "গদ্য", "hard": false, "lectures": 3, "ct": 1, "concept": "লেখক/কবি বা সংক্ষিপ্ত ধারণা" }
   ]
@@ -3298,7 +3869,7 @@ Return ONLY pure JSON in this exact format:
     const scanMode = state.ui.aiScanMode || 'per-image';
     aiRunning = true; aiError = null; aiDraft = null; aiLogs = []; aiStep = 1; aiTimerSec = 0;
     aiPerImageResults = [];
-    aiFiles.forEach(f => { delete f.scanCount; delete f.scanRole; delete f.scanErr; });
+    aiFiles.forEach(f => { delete f.scanCount; delete f.scanMarksCount; delete f.scanRole; delete f.scanErr; });
 
     if (aiTimerId) clearInterval(aiTimerId);
     aiTimerId = setInterval(() => {
@@ -3333,12 +3904,14 @@ Return ONLY pure JSON in this exact format:
           try {
             const res = await callGeminiWithRotation(parts, models, deadModels, `[ছবি ${i + 1}/${compressed.length}]`);
             const chLen = Array.isArray(res.parsed.chapters) ? res.parsed.chapters.length : 0;
-            const roleLabel = res.parsed.pageType === 'marks' ? 'মানবণ্টন' : 'সূচিপত্র';
+            const miLen = Array.isArray(res.parsed.marksItems) ? res.parsed.marksItems.filter(it => Number(it.marks) > 0).length : 0;
+            const roleLabel = (res.parsed.pageType === 'marks' || (miLen > 0 && chLen === 0)) ? 'মানবণ্টন' : 'সূচিপত্র';
             aiFiles[i].scanCount = chLen;
+            aiFiles[i].scanMarksCount = miLen;
             aiFiles[i].scanRole = roleLabel;
             aiFiles[i].scanErr = '';
             aiPerImageResults[i] = { index: i, parsed: res.parsed };
-            addLog(`✓ ছবি ${i + 1} (${aiFiles[i].name}): ${roleLabel}, ${chLen}টি অধ্যায় শনাক্ত (${res.keyLabel} / ${res.model})`);
+            addLog(`✓ ছবি ${i + 1} (${aiFiles[i].name}): ${roleLabel}, ${miLen}টি মানবণ্টন অংশ, ${chLen}টি অধ্যায় (${res.keyLabel} / ${res.model})`);
           } catch (e) {
             aiFiles[i].scanErr = e.message;
             aiPerImageResults[i] = { index: i, parsed: null, error: e.message };
@@ -3347,22 +3920,24 @@ Return ONLY pure JSON in this exact format:
           renderAITab(main);
         }
       } else {
-        const promptText = `You are a high-accuracy Bengali OCR & NCTB syllabus extractor for "${state.settings.schoolName}".
+        const promptText = `You are a high-accuracy Bengali OCR & NCTB syllabus + exact marks-distribution extractor for "${state.settings.schoolName}".
 Class: "${clsName}", Subject: "${aiTargetSubjectName}".
-Extract EVERY SINGLE chapter, story, poem, novel, and play from ALL attached images (do NOT skip, summarize, or truncate ANY row!).
-Return pure JSON with "pageType", "code", "marksBreakdown", "groups", and "chapters" (each with "name", "sectionName", "hard", "lectures", "ct", "concept").`;
+1) Extract EVERY exact row of the Marks Distribution table into "marksItems" (fields: "section", "name", "choice", "marks", "type" where type is mcq/cq/short/written/practical). Never collapse নির্মিতি/লিখিত sub-parts into "cq"!
+2) Extract EVERY SINGLE chapter, story, poem, novel, and play from ALL attached images into "chapters" without skipping ANY row.
+Return pure JSON with "pageType", "code", "marksItems", "marksBreakdown", "groups", and "chapters".`;
         const parts = [{ text: promptText }, ...compressed.map(img => ({ inlineData: { mimeType: img.mimeType, data: img.base64 } }))];
         const res = await callGeminiWithRotation(parts, models, deadModels, '[সমন্বিত]');
         aiPerImageResults = [{ index: 0, parsed: res.parsed }];
         const chLen = (res.parsed.chapters || []).length;
-        aiFiles.forEach(f => { f.scanCount = chLen; f.scanRole = 'সমন্বিত'; });
-        addLog(`✓ সমন্বিত স্ক্যান সফল: ${chLen}টি অধ্যায় (${res.keyLabel} / ${res.model})`);
+        const miLen = (res.parsed.marksItems || []).length;
+        aiFiles.forEach(f => { f.scanCount = chLen; f.scanMarksCount = miLen; f.scanRole = 'সমন্বিত'; });
+        addLog(`✓ সমন্বিত স্ক্যান সফল: ${miLen}টি মানবণ্টন অংশ, ${chLen}টি অধ্যায় (${res.keyLabel} / ${res.model})`);
       }
 
       aiStep = 4;
       const merged = mergeScanResults(aiPerImageResults, aiTargetSubjectName);
-      if (!merged.chapters.length) {
-        throw new Error('কোনো ছবি থেকেই অধ্যায় বের করা যায়নি। দয়া করে Technical Log দেখে পুনরায় চেষ্টা করুন।');
+      if (!merged.chapters.length && (!merged.marksItems || !merged.marksItems.length)) {
+        throw new Error('কোনো ছবি থেকেই অধ্যায় বা মানবণ্টন বের করা যায়নি। দয়া করে Technical Log দেখে পুনরায় চেষ্টা করুন।');
       }
       aiDraft = merged;
       const failedCount = aiFiles.filter(f => f.scanErr).length;
@@ -3370,7 +3945,7 @@ Return pure JSON with "pageType", "code", "marksBreakdown", "groups", and "chapt
         aiError = `${toBn(failedCount)}টি ছবি স্ক্যান হয়নি — ওই ছবির নিচে "আবার স্ক্যান" বাটনে চাপুন।`;
       }
       saveState(true);
-      toast(`সফল! মোট ${toBn(aiDraft.chapters.length)}টি অধ্যায় মার্জ হয়েছে। নিচে যাচাই করে সেভ করুন।`);
+      toast(`সফল! ${toBn(aiDraft.marksItems.length)}টি মানবণ্টন অংশ ও ${toBn(aiDraft.chapters.length)}টি অধ্যায় মার্জ হয়েছে।`);
     } catch (e) {
       aiError = e.message;
       addLog(`চূড়ান্ত ত্রুটি: ${e.message}`);
@@ -3396,13 +3971,16 @@ Return pure JSON with "pageType", "code", "marksBreakdown", "groups", and "chapt
         { inlineData: { mimeType: c.mimeType, data: c.base64 } }
       ];
       const res = await callGeminiWithRotation(parts, models, deadModels, `[পুনঃস্ক্যান ছবি ${idx + 1}]`);
-      aiFiles[idx].scanCount = (res.parsed.chapters || []).length;
-      aiFiles[idx].scanRole = res.parsed.pageType === 'marks' ? 'মানবণ্টন' : 'সূচিপত্র';
+      const chLen = (res.parsed.chapters || []).length;
+      const miLen = (res.parsed.marksItems || []).filter(it => Number(it.marks) > 0).length;
+      aiFiles[idx].scanCount = chLen;
+      aiFiles[idx].scanMarksCount = miLen;
+      aiFiles[idx].scanRole = (res.parsed.pageType === 'marks' || (miLen > 0 && chLen === 0)) ? 'মানবণ্টন' : 'সূচিপত্র';
       aiFiles[idx].scanErr = '';
       aiPerImageResults[idx] = { index: idx, parsed: res.parsed };
       aiDraft = mergeScanResults(aiPerImageResults, aiTargetSubjectName);
       saveState(true);
-      toast(`ছবি ${toBn(idx + 1)} পুনরায় স্ক্যান সফল! মোট ${toBn(aiDraft.chapters.length)}টি অধ্যায়।`);
+      toast(`ছবি ${toBn(idx + 1)} পুনরায় স্ক্যান সফল! ${toBn(aiDraft.marksItems.length)}টি অংশ ও ${toBn(aiDraft.chapters.length)}টি অধ্যায়।`);
     } catch (e) {
       aiFiles[idx].scanErr = e.message;
       aiError = e.message;
@@ -3434,7 +4012,7 @@ Return pure JSON with "pageType", "code", "marksBreakdown", "groups", and "chapt
         if (mShort) short = bnToNum(mShort[1]);
         return;
       }
-      if (/[:ঃ]$/.test(line) || /^(গদ্য|পদ্য|কবিতা|উপন্যাস|নাটক|সহপাঠ|বীজগণিত|জ্যামিতি|ত্রিকোণমিতি|পরিমিতি|পরিসংখ্যান|ক বিভাগ|খ বিভাগ|গ বিভাগ|ঘ বিভাগ)/i.test(line)) {
+      if (/[:ঃ]$/.test(line) || /^(গদ্য|পদ্য|কবিতা|উপন্যাস|নাটক|সহপাঠ|ব্যাকরণ|নির্মিতি|বীজগণিত|জ্যামিতি|ত্রিকোণমিতি|পরিমিতি|পরিসংখ্যান|ক বিভাগ|খ বিভাগ|গ বিভাগ|ঘ বিভাগ)/i.test(line)) {
         const gName = line.replace(/[:ঃ]$/, '').trim();
         const nk = normalizeGroupName(gName);
         if (!gNameMap[nk]) {
@@ -3451,17 +4029,19 @@ Return pure JSON with "pageType", "code", "marksBreakdown", "groups", and "chapt
         chapters.push({ num: chapters.length + 1, name: clean, groupCode: curCode, term: 1, hard: false, lectures: 3, ct: 1, concept: '' });
       }
     });
-    return { groups, chapters, marks: hasMarks ? { cq, mcq, short, practical: 0, total: cq + mcq + short } : null };
+    return { groups, chapters, marks: hasMarks ? { cq, mcq, short, written: 0, practical: 0, total: cq + mcq + short } : null };
   }
 
   function parseOfflineTextToDraft(raw) {
     const res = extractLinesToChapters(raw, []);
     if (!res.chapters.length) return toast('কোনো অধ্যায় শনাক্ত করা যায়নি।', 'warn');
     distributeChaptersBalanced(res.chapters, aiTargetClassId === 'c10' ? 3 : 4);
+    const mb = res.marks || { cq:50, mcq:30, short:20, written:0, practical:0, total:100 };
     aiDraft = {
       subjectName: aiTargetSubjectName || 'নতুন সাবজেক্ট',
       code: '',
-      marksBreakdown: res.marks || { cq:50, mcq:30, short:20, practical:0, total:100 },
+      marksBreakdown: mb,
+      marksItems: buildItemsFromBreakdown(mb),
       groups: res.groups.length ? res.groups : [{ id:uid('g'), code:'ক', name:'মূল অংশ', desc:'' }],
       chapters: res.chapters
     };
@@ -3600,16 +4180,276 @@ Return pure JSON with "pageType", "code", "marksBreakdown", "groups", and "chapt
 
   // ==================== MODALS ====================
   let activePointerUpCleanup = null;
-  function openModal(html) {
+  function openModal(html, maxWidthClass = 'max-w-md') {
     closeModal();
     const root = document.getElementById('modal-root');
     root.innerHTML = `<div class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3">
-      <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-4 space-y-3 shadow-xl">${html}</div>
+      <div class="bg-white rounded-2xl w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto p-4 space-y-3 shadow-xl">${html}</div>
     </div>`;
   }
   function closeModal() {
     if (activePointerUpCleanup) { activePointerUpCleanup(); activePointerUpCleanup = null; }
     document.getElementById('modal-root').innerHTML = '';
+  }
+
+  // ২০ / ৫০ / ১০০ মার্কের স্তরভিত্তিক হুবহু আইটেম এডিটর মডাল
+  function openMarksTierEditorModal(sub, tierKey, tierTitle, onDone) {
+    sub.examMarks = (sub.examMarks && typeof sub.examMarks === 'object') ? sub.examMarks : {};
+    const curInfo = getSubjectMarksItemsTier(sub, tierKey);
+    let workItems = curInfo.items.map((it, i) => normalizeMarksItem({ ...it }, i));
+    let workNote = curInfo.note || '';
+
+    const draw = () => {
+      const total = workItems.reduce((s, it) => s + (Number(it.marks) || 0), 0);
+      openModal(`
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-bold text-sm text-emerald-900">${esc(tierTitle)} — আইটেম এডিটর</h3>
+          <button id="m-close" class="text-xl leading-none">×</button>
+        </div>
+        <div class="flex items-center justify-between flex-wrap gap-1.5 text-[11px] bg-slate-50 border border-slate-200 p-2 rounded-xl">
+          <span>মোট নম্বর: <strong id="mt-total-lbl" class="text-emerald-800">${toBn(total)} নম্বর</strong></span>
+          <div class="flex gap-1.5 flex-wrap">
+            <button id="mt-scale-20" class="px-2 py-1 rounded bg-amber-100 text-amber-950 font-semibold">২০-এ স্কেল</button>
+            <button id="mt-scale-50" class="px-2 py-1 rounded bg-purple-100 text-purple-950 font-semibold">৫০-এ স্কেল</button>
+            <button id="mt-scale-100" class="px-2 py-1 rounded bg-indigo-100 text-indigo-950 font-semibold">মূল কপি</button>
+            <button id="mt-add-row" class="px-2 py-1 rounded bg-emerald-700 text-white font-semibold">+ আইটেম</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-[11px] border-collapse">
+            <thead class="bg-slate-100">
+              <tr>
+                <th class="p-1.5 border-b text-left min-w-[105px]">অংশ</th>
+                <th class="p-1.5 border-b text-left min-w-[140px]">বিবরণ</th>
+                <th class="p-1.5 border-b text-left min-w-[110px]">বিকল্প / নির্দেশনা</th>
+                <th class="p-1.5 border-b text-left min-w-[95px]">ধরন</th>
+                <th class="p-1.5 border-b text-center min-w-[54px]">নম্বর</th>
+                <th class="p-1.5 border-b text-center">×</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${workItems.map((it, idx) => `<tr class="border-b border-slate-100">
+                <td class="p-1"><input value="${esc(it.section)}" data-mt-sec="${idx}" class="w-full px-1.5 py-1 border border-slate-200 rounded"></td>
+                <td class="p-1"><input value="${esc(it.name)}" data-mt-name="${idx}" class="w-full px-1.5 py-1 border border-slate-200 rounded"></td>
+                <td class="p-1"><input value="${esc(it.choice)}" data-mt-choice="${idx}" class="w-full px-1.5 py-1 border border-slate-200 rounded"></td>
+                <td class="p-1"><select data-mt-type="${idx}" class="w-full px-1 py-1 border border-slate-200 rounded">${MARKS_TYPES.map(mt => `<option value="${mt.value}" ${it.type === mt.value ? 'selected' : ''}>${esc(mt.label)}</option>`).join('')}</select></td>
+                <td class="p-1"><input type="number" min="0" max="200" value="${it.marks}" data-mt-marks="${idx}" class="w-full px-1 py-1 border border-slate-200 rounded text-center font-bold"></td>
+                <td class="p-1 text-center"><button data-mt-del="${idx}" class="text-red-600 font-bold px-1">×</button></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div id="mt-preview" class="bw-sheet overflow-x-auto bg-slate-50 border border-slate-200 rounded-xl p-2">
+          ${buildExactMarksTableHTML(workItems.filter(it => Number(it.marks) > 0), 'প্রিভিউ', '')}
+        </div>
+        <label class="block text-xs font-semibold">প্রশ্ন নির্দেশনা (ঐচ্ছিক)
+          <input id="mt-note" value="${esc(workNote)}" placeholder="যেমন: প্রতি প্রশ্নের মান সমান..." class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 font-normal text-xs">
+        </label>
+        <div class="flex gap-2">
+          <button id="mt-save" class="flex-1 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">সংরক্ষণ করুন ✓</button>
+          ${sub.examMarks[tierKey] ? `<button id="mt-reset" class="px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-semibold">অটো রিসেট</button>` : ''}
+        </div>
+      `, 'max-w-2xl');
+
+      const refreshLive = () => {
+        const t = workItems.reduce((s, it) => s + (Number(it.marks) || 0), 0);
+        const tl = document.getElementById('mt-total-lbl');
+        if (tl) tl.textContent = `${toBn(t)} নম্বর`;
+        const pv = document.getElementById('mt-preview');
+        if (pv) pv.innerHTML = buildExactMarksTableHTML(workItems.filter(it => Number(it.marks) > 0), 'প্রিভিউ', '');
+      };
+
+      const bindField = (attr, field, isNum) => {
+        document.querySelectorAll(`[${attr}]`).forEach(el => {
+          el.oninput = () => {
+            const idx = Number(el.getAttribute(attr));
+            if (!workItems[idx]) return;
+            workItems[idx][field] = isNum ? clampInt(el.value, 0, 200, 0) : el.value;
+            refreshLive();
+          };
+        });
+      };
+      bindField('data-mt-sec', 'section', false);
+      bindField('data-mt-name', 'name', false);
+      bindField('data-mt-choice', 'choice', false);
+      bindField('data-mt-type', 'type', false);
+      bindField('data-mt-marks', 'marks', true);
+
+      document.getElementById('mt-note').oninput = e => { workNote = e.target.value; };
+      document.getElementById('m-close').onclick = closeModal;
+      document.getElementById('mt-scale-20').onclick = () => {
+        workItems = scaleMarksItems(getBaseMarksItems(sub), 20, sub.snapCQ10 !== false);
+        draw();
+      };
+      document.getElementById('mt-scale-50').onclick = () => {
+        workItems = scaleMarksItems(getBaseMarksItems(sub), 50, sub.snapCQ10 !== false);
+        draw();
+      };
+      document.getElementById('mt-scale-100').onclick = () => {
+        workItems = getBaseMarksItems(sub).map((it, i) => normalizeMarksItem({ ...it }, i));
+        draw();
+      };
+      document.getElementById('mt-add-row').onclick = () => {
+        const lastSec = workItems[workItems.length - 1]?.section || 'নির্মিতি অংশ';
+        workItems.push({ id: uid('mi'), section: lastSec, name: 'নতুন প্রশ্ন', choice: '', marks: 5, type: 'written' });
+        draw();
+      };
+      document.querySelectorAll('button[data-mt-del]').forEach(b => b.onclick = () => {
+        if (workItems.length <= 1) return toast('কমপক্ষে ১টি আইটেম রাখতে হবে।', 'warn');
+        workItems.splice(Number(b.dataset.mtDel), 1);
+        draw();
+      });
+      document.getElementById('mt-save').onclick = () => {
+        const cleaned = workItems.map((it, i) => normalizeMarksItem(it, i)).filter(it => it.marks > 0);
+        if (!cleaned.length) return toast('অন্তত ১টি আইটেমে ০-এর বেশি নম্বর দিন।', 'warn');
+        sub.examMarks[tierKey] = { items: cleaned, note: workNote.trim() };
+        if (tierKey === 'term') {
+          sub.marksItems = cleaned.map((it, i) => normalizeMarksItem({ ...it }, i));
+          sub.marksBreakdown = deriveBreakdownFromItems(sub.marksItems);
+        }
+        saveState(); closeModal(); toast('মানবণ্টন সংরক্ষিত হয়েছে ✓');
+        if (onDone) onDone();
+      };
+      const rstBtn = document.getElementById('mt-reset');
+      if (rstBtn) rstBtn.onclick = () => {
+        delete sub.examMarks[tierKey];
+        saveState(); closeModal(); toast('স্বয়ংক্রিয় অনুপাতে ফিরে এসেছে ✓');
+        if (onDone) onDone();
+      };
+    };
+
+    draw();
+  }
+
+  // নির্দিষ্ট মডেল পরীক্ষার (১/২/৩/৪) আলাদা অংশভিত্তিক মানবণ্টন এডিটর মডাল
+  function openModelMarksEditorModal(sub, modelNo, onDone) {
+    sub.modelConfigs = Array.isArray(sub.modelConfigs) && sub.modelConfigs.length === 4
+      ? sub.modelConfigs
+      : [1,2,3,4].map(n => ({ modelNo:n, mode:(isClass10FullBook(sub) && n === 4 ? 'full-term' : 'first-half'), chFrom:1, chTo:1, marks:50, discussion:'', customItems:null }));
+    let mc = sub.modelConfigs.find(x => Number(x.modelNo) === Number(modelNo));
+    if (!mc) {
+      mc = { modelNo: Number(modelNo), mode:'first-half', chFrom:1, chTo:1, marks:50, discussion:'', customItems:null };
+      sub.modelConfigs.push(mc);
+    }
+    const mdInfo = getModelMarksItems(sub, modelNo);
+    let workItems = mdInfo.items.map((it, i) => normalizeMarksItem({ ...it }, i));
+    let workDisc = mc.discussion || '';
+
+    const draw = () => {
+      const total = workItems.reduce((s, it) => s + (Number(it.marks) || 0), 0);
+      openModal(`
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-bold text-sm text-purple-900">মডেল পরীক্ষা-${toBn(modelNo)} — আলাদা মানবণ্টন (যেমন: নির্মিতির নির্বাচিত অংশ)</h3>
+          <button id="m-close" class="text-xl leading-none">×</button>
+        </div>
+        <p class="text-[11px] text-slate-600">যে অংশটি এই মডেল পরীক্ষায় থাকবে না তার নম্বর <b>০</b> করুন বা × দিয়ে মুছে দিন; বাকিগুলোর নম্বর সমন্বয় করে মোট ৫০ (বা আপনার পছন্দের নম্বর) করুন।</p>
+        <div class="flex items-center justify-between flex-wrap gap-1.5 text-[11px] bg-purple-50 border border-purple-200 p-2 rounded-xl">
+          <span>এই মডেলের মোট: <strong id="mm-total-lbl" class="text-purple-900">${toBn(total)} নম্বর</strong></span>
+          <div class="flex gap-1.5 flex-wrap">
+            <button id="mm-scale-50" class="px-2 py-1 rounded bg-purple-200 text-purple-950 font-semibold">৫০-এ অটো স্কেল</button>
+            <button id="mm-copy-base" class="px-2 py-1 rounded bg-indigo-100 text-indigo-950 font-semibold">মূল ১০০ হুবহু আনুন</button>
+            <button id="mm-add-row" class="px-2 py-1 rounded bg-purple-800 text-white font-semibold">+ আইটেম</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-[11px] border-collapse">
+            <thead class="bg-slate-100">
+              <tr>
+                <th class="p-1.5 border-b text-left min-w-[105px]">অংশ</th>
+                <th class="p-1.5 border-b text-left min-w-[140px]">বিবরণ</th>
+                <th class="p-1.5 border-b text-left min-w-[110px]">বিকল্প / নির্দেশনা</th>
+                <th class="p-1.5 border-b text-left min-w-[95px]">ধরন</th>
+                <th class="p-1.5 border-b text-center min-w-[54px]">নম্বর</th>
+                <th class="p-1.5 border-b text-center">×</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${workItems.map((it, idx) => `<tr class="border-b border-slate-100">
+                <td class="p-1"><input value="${esc(it.section)}" data-mm-sec="${idx}" class="w-full px-1.5 py-1 border border-slate-200 rounded"></td>
+                <td class="p-1"><input value="${esc(it.name)}" data-mm-name="${idx}" class="w-full px-1.5 py-1 border border-slate-200 rounded"></td>
+                <td class="p-1"><input value="${esc(it.choice)}" data-mm-choice="${idx}" class="w-full px-1.5 py-1 border border-slate-200 rounded"></td>
+                <td class="p-1"><select data-mm-type="${idx}" class="w-full px-1 py-1 border border-slate-200 rounded">${MARKS_TYPES.map(mt => `<option value="${mt.value}" ${it.type === mt.value ? 'selected' : ''}>${esc(mt.label)}</option>`).join('')}</select></td>
+                <td class="p-1"><input type="number" min="0" max="200" value="${it.marks}" data-mm-marks="${idx}" class="w-full px-1 py-1 border border-slate-200 rounded text-center font-bold"></td>
+                <td class="p-1 text-center"><button data-mm-del="${idx}" class="text-red-600 font-bold px-1">×</button></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div id="mm-preview" class="bw-sheet overflow-x-auto bg-slate-50 border border-slate-200 rounded-xl p-2">
+          ${buildExactMarksTableHTML(workItems.filter(it => Number(it.marks) > 0), `মডেল-${toBn(modelNo)} প্রিভিউ`, '')}
+        </div>
+        <label class="block text-xs font-semibold">মডেল পরীক্ষার নোট / আলোচনা
+          <input id="mm-disc" value="${esc(workDisc)}" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 font-normal text-xs">
+        </label>
+        <div class="flex gap-2">
+          <button id="mm-save" class="flex-1 py-2.5 rounded-xl bg-purple-800 text-white text-xs font-bold">মডেল-${toBn(modelNo)} এ সংরক্ষণ করুন ✓</button>
+          ${Array.isArray(mc.customItems) && mc.customItems.length ? `<button id="mm-reset" class="px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-semibold">সাধারণ অনুপাতে ফিরুন</button>` : ''}
+        </div>
+      `, 'max-w-2xl');
+
+      const refreshLive = () => {
+        const t = workItems.reduce((s, it) => s + (Number(it.marks) || 0), 0);
+        const tl = document.getElementById('mm-total-lbl');
+        if (tl) tl.textContent = `${toBn(t)} নম্বর`;
+        const pv = document.getElementById('mm-preview');
+        if (pv) pv.innerHTML = buildExactMarksTableHTML(workItems.filter(it => Number(it.marks) > 0), `মডেল-${toBn(modelNo)} প্রিভিউ`, '');
+      };
+
+      const bindField = (attr, field, isNum) => {
+        document.querySelectorAll(`[${attr}]`).forEach(el => {
+          el.oninput = () => {
+            const idx = Number(el.getAttribute(attr));
+            if (!workItems[idx]) return;
+            workItems[idx][field] = isNum ? clampInt(el.value, 0, 200, 0) : el.value;
+            refreshLive();
+          };
+        });
+      };
+      bindField('data-mm-sec', 'section', false);
+      bindField('data-mm-name', 'name', false);
+      bindField('data-mm-choice', 'choice', false);
+      bindField('data-mm-type', 'type', false);
+      bindField('data-mm-marks', 'marks', true);
+
+      document.getElementById('mm-disc').oninput = e => { workDisc = e.target.value; };
+      document.getElementById('m-close').onclick = closeModal;
+      document.getElementById('mm-scale-50').onclick = () => {
+        workItems = scaleMarksItems(getBaseMarksItems(sub), 50, sub.snapCQ10 !== false);
+        draw();
+      };
+      document.getElementById('mm-copy-base').onclick = () => {
+        workItems = getBaseMarksItems(sub).map((it, i) => normalizeMarksItem({ ...it }, i));
+        draw();
+      };
+      document.getElementById('mm-add-row').onclick = () => {
+        const lastSec = workItems[workItems.length - 1]?.section || 'নির্মিতি অংশ';
+        workItems.push({ id: uid('mi'), section: lastSec, name: 'নতুন প্রশ্ন', choice: '', marks: 5, type: 'written' });
+        draw();
+      };
+      document.querySelectorAll('button[data-mm-del]').forEach(b => b.onclick = () => {
+        if (workItems.length <= 1) return toast('কমপক্ষে ১টি আইটেম রাখতে হবে।', 'warn');
+        workItems.splice(Number(b.dataset.mmDel), 1);
+        draw();
+      });
+      document.getElementById('mm-save').onclick = () => {
+        const cleaned = workItems.map((it, i) => normalizeMarksItem(it, i)).filter(it => it.marks > 0);
+        if (!cleaned.length) return toast('অন্তত ১টি আইটেমে ০-এর বেশি নম্বর দিন।', 'warn');
+        mc.customItems = cleaned;
+        mc.marks = cleaned.reduce((s, it) => s + it.marks, 0);
+        mc.discussion = workDisc.trim();
+        saveState(); closeModal(); toast(`মডেল-${toBn(modelNo)} এর আলাদা মানবণ্টন সেভ হয়েছে ✓`);
+        if (onDone) onDone();
+      };
+      const rstBtn = document.getElementById('mm-reset');
+      if (rstBtn) rstBtn.onclick = () => {
+        mc.customItems = null;
+        mc.marks = getSubjectMarksItemsTier(sub, 'model').total;
+        saveState(); closeModal(); toast(`মডেল-${toBn(modelNo)} সাধারণ অনুপাতে ফিরে এসেছে ✓`);
+        if (onDone) onDone();
+      };
+    };
+
+    draw();
   }
 
   function openSignatureModal(sub, date, onDone) {
@@ -3711,13 +4551,19 @@ Return pure JSON with "pageType", "code", "marksBreakdown", "groups", and "chapt
 
   function openNewSubjectModal(classId) {
     const isC10 = (classId === 'c10');
+    const templates = getMarksTemplates();
     openModal(`
       <div class="flex items-center justify-between"><h3 class="font-bold text-sm text-emerald-900">নতুন সাবজেক্ট যোগ করুন</h3><button id="m-close" class="text-xl leading-none">×</button></div>
-      <label class="block text-xs font-semibold">সাবজেক্টের নাম<input id="ns-name" placeholder="যেমন: বাংলা ১ম পত্র" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-normal"></label>
+      <label class="block text-xs font-semibold">সাবজেক্টের নাম<input id="ns-name" placeholder="যেমন: বাংলা ২য় পত্র" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-normal"></label>
       <div class="grid grid-cols-2 gap-2 text-xs">
-        <label class="font-semibold">বিষয় কোড<input id="ns-code" placeholder="যেমন: ১০১" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-normal"></label>
+        <label class="font-semibold">বিষয় কোড<input id="ns-code" placeholder="যেমন: ১০২" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-normal"></label>
         <label class="font-semibold">শিক্ষকের নাম<input id="ns-teacher" placeholder="নাম" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-normal"></label>
       </div>
+      <label class="block text-xs font-semibold">প্রাথমিক মানবণ্টন টেমপ্লেট
+        <select id="ns-tpl" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-normal text-xs">
+          ${templates.map(tp => `<option value="${tp.id}">${esc(tp.label)}</option>`).join('')}
+        </select>
+      </label>
       <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" id="ns-fullbook" ${isC10 ? 'checked' : ''} class="accent-indigo-700"> প্রাক-নির্বাচনীর আগেই (টার্ম ১–৩) সম্পূর্ণ বই শেষ</label>
       <button id="ns-save" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">তৈরি করুন</button>`);
     document.getElementById('m-close').onclick = closeModal;
@@ -3725,18 +4571,22 @@ Return pure JSON with "pageType", "code", "marksBreakdown", "groups", and "chapt
       const name = document.getElementById('ns-name').value.trim();
       if (!name) return toast('সাবজেক্টের নাম লিখুন।', 'warn');
       const fullBook = document.getElementById('ns-fullbook').checked;
+      const tpl = templates.find(x => x.id === document.getElementById('ns-tpl').value) || templates[1];
+      const items = tpl.items.map((it, i) => ({ ...it, id: uid('mi') + '_' + i }));
       const s = {
         id: uid('sub'), classId, name, code: document.getElementById('ns-code').value.trim(),
         teacher: document.getElementById('ns-teacher').value.trim(),
         fullBookBeforeTerm3: fullBook,
         snapCQ10: true,
-        marksBreakdown: { cq:50, mcq:30, short:20, practical:0, total:100 },
+        marksItems: items,
+        marksBreakdown: deriveBreakdownFromItems(items),
         examMarks: {},
         groups: [{ id:uid('g'), code:'ক', name:'মূল অংশ', desc:'' }],
         chapters: [],
         modelConfigs: [1,2,3,4].map(n => ({
           modelNo: n, mode: (fullBook && n === 4) ? 'full-term' : 'first-half',
           chFrom: 1, chTo: 1, marks: 50,
+          customItems: null,
           discussion: (fullBook && n === 4) ? 'টেস্ট প্রস্তুতি: সম্পূর্ণ বই রিভিশন।' : `টার্ম-${toBn(n)} এর ১ম অর্ধেক সিলেবাস।`
         })),
         logs: {}
