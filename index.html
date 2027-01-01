@@ -105,7 +105,7 @@
   'use strict';
 
   const STORAGE_KEY = 'sks_planner_2027_v3';
-  const SCHEMA_VERSION = 7;
+  const SCHEMA_VERSION = 8;
   const SCHOOL_DEFAULT = 'সাকসেস কিন্ডারগার্টেন স্কুল';
   const ADDRESS_DEFAULT = 'আদিতমারী, লালমনিরহাট';
 
@@ -141,7 +141,6 @@
     { id: 'settings', label: 'সেটিংস' }
   ];
 
-  // সর্বজনীন প্রশ্নের ধরন (নার্সারি থেকে দশম — সব সেক্টরের জন্য)
   const MARKS_TYPES = [
     { value: 'mcq', label: 'বহুনির্বাচনি (MCQ)' },
     { value: 'cq', label: 'সৃজনশীল / কাঠামোবদ্ধ (CQ)' },
@@ -262,7 +261,7 @@
   function loadScriptOnce(src) {
     return new Promise((resolve, reject) => {
       const existing = document.querySelector(`script[src="${src}"]`);
-      if (existing && (existing.dataset.loaded === '1' || src.includes('html2canvas') && window.html2canvas || src.includes('jspdf') && window.jspdf)) {
+      if (existing && (existing.dataset.loaded === '1' || (src.includes('html2canvas') && window.html2canvas) || (src.includes('jspdf') && window.jspdf))) {
         return resolve();
       }
       const s = document.createElement('script');
@@ -379,7 +378,6 @@
     const parserHost = document.createElement('div');
     parserHost.innerHTML = html;
 
-    // Explicit page blocks (.pdf-explicit-page অথবা .page-break দিয়ে ভাগ করা ব্লক)
     let blocks = Array.from(parserHost.querySelectorAll(':scope > .pdf-explicit-page'));
     if (!blocks.length) {
       const grouped = [];
@@ -432,7 +430,6 @@
       activeTable.appendChild(activeTbody);
       curPageRef.obj.body.appendChild(activeTable);
 
-      // খালি নতুন টেবিল হেডারসহ পৃষ্ঠায় না ধরলে আগে পৃষ্ঠা পাল্টাও
       if (curPageRef.obj.body.scrollHeight > maxBodyH - 22 && curPageRef.obj.body.children.length > 1) {
         curPageRef.obj.body.removeChild(activeTable);
         curPageRef.obj = pushNewPage();
@@ -464,7 +461,6 @@
       if (!kids.length) return;
       const curPageRef = { obj: pushNewPage() };
       kids.forEach(k => appendElementWithSplit(k, curPageRef));
-      // খালি পৃষ্ঠা তৈরি হলে সরানো
       if (pages.length && !pages[pages.length - 1].body.children.length && bIdx < blocks.length) {
         const empty = pages.pop();
         empty.page.remove();
@@ -509,7 +505,6 @@
       const { pages, pageW, pageH, isLand } = buildPaginatedPages(html, { orientation: orient, footerText: options.footerText }, stage);
       if (!pages.length) throw new Error('PDF করার মতো কোনো কনটেন্ট পাওয়া যায়নি।');
 
-      // একসময়ে শুধু সক্রিয় পৃষ্ঠাটি দেখিয়ে রেন্ডার (মোবাইল মেমোরি বাঁচাতে)
       pages.forEach(p => { p.page.style.display = 'none'; });
 
       const pdf = new window.jspdf.jsPDF({
@@ -567,7 +562,7 @@
       return true;
     } catch (err) {
       console.error('PDF generation failed:', err);
-      toast(`সরাসরি PDF ব্যর্থ (${err.message})। প্রিন্ট/PDF সেভ ডায়ালগ খোলা হচ্ছে...`, 'warn');
+      toast(`সরাসরি PDF ব্যর্থ (${err.message})। প্রিন্ট/PDF সেভ ডায়ালগ খোলা হচ্ছে...`, 'warn');
       printHTML(html, orient);
       return false;
     } finally {
@@ -610,8 +605,10 @@
     uniq.sort((a, b) => rankModel(a) - rankModel(b) || a.localeCompare(b));
     return uniq;
   }
+// === [END OF PART 1 / 4 — এখানে পার্ট ২ পেস্ট করুন] ===
+    // === [PART 2 / 4 — এখানে পার্ট ১-এর ঠিক নিচে পেস্ট করুন] ===
 
-  // ==================== UNIVERSAL INTACT-UNIT MARKS ENGINE (v7) ====================
+  // ==================== UNIVERSAL INTACT-UNIT MARKS ENGINE (v8) ====================
   function getMarksTypeLabel(type) {
     const t = MARKS_TYPES.find(x => x.value === type);
     return t ? t.label : 'লিখিত / নির্মিতি';
@@ -622,7 +619,7 @@
     if (/^(mcq|obj|বহুনির্বাচনি|নৈর্ব্যক্তিক)/.test(s)) return 'mcq';
     if (/^(cq|creative|সৃজনশীল|কাঠামোবদ্ধ|যোগ্যতাভিত্তিক)/.test(s)) return 'cq';
     if (/^(short|সংক্ষিপ্ত|প্রশ্নোত্তর)/.test(s)) return 'short';
-    if (/^(grammar|ব্যাকরণ|verb|article|preposition|narration|punctuation|tag|connector|suffix|prefix)/.test(s)) return 'grammar';
+    if (/^(grammar|ব্যাকরণ|verb|article|preposition|narration|punctuation|tag|connector|suffix|prefix|changing|substitution)/.test(s)) return 'grammar';
     if (/^(reading|seen|unseen|table|info|পঠন)/.test(s)) return 'reading';
     if (/^(gap|blank|শূন্যস্থান|fill)/.test(s)) return 'gap';
     if (/^(match|মিলকরণ)/.test(s)) return 'matching';
@@ -631,7 +628,7 @@
     if (/^(hand|dictat|হাতের|শ্রুতলিপি)/.test(s)) return 'handwriting';
     if (/^(draw|color|colour|আঁকা|চিত্রাঙ্কন|রং)/.test(s)) return 'drawing';
     if (/^(prac|practical|ব্যবহারিক)/.test(s)) return 'practical';
-    if (/^(written|comp|essay|paragraph|letter|email|story|dialogue|report|summary|নির্মিতি|লিখিত|রচনা|অনুচ্ছেদ|চিঠি|দরখাস্ত|সারাংশ|ভাবসম্প্রসারণ|প্রতিবেদন)/.test(s)) return 'written';
+    if (/^(written|comp|essay|paragraph|letter|email|e-mail|application|story|dialogue|report|summary|নির্মিতি|লিখিত|রচনা|অনুচ্ছেদ|চিঠি|দরখাস্ত|সারাংশ|ভাবসম্প্রসারণ|প্রতিবেদন)/.test(s)) return 'written';
     return 'other';
   }
 
@@ -670,22 +667,33 @@
       ['এক কথায়', ['এক কথায়', 'বাক্য সংকোচন']],
       ['বাগধারা', ['বাগধারা', 'প্রবাদ']],
       ['paragraph', ['paragraph']],
+      ['completing story', ['completing story', 'story']],
+      ['stories', ['stories', 'story']],
       ['story', ['story']],
+      ['poem', ['poem', 'poems', 'কবিতা']],
+      ['seen', ['seen']],
+      ['unseen', ['unseen']],
       ['graph', ['graph', 'chart']],
       ['chart', ['graph', 'chart']],
-      ['email', ['email', 'letter']],
-      ['letter', ['letter', 'email', 'application']],
+      ['e-mail', ['e-mail', 'email', 'letter', 'application']],
+      ['email', ['email', 'e-mail', 'letter', 'application']],
+      ['letter', ['letter', 'e-mail', 'email', 'application']],
       ['dialogue', ['dialogue']],
       ['cv', ['cv', 'cover letter', 'resume']],
-      ['composition', ['composition']],
-      ['summary', ['summary']],
-      ['matching', ['match']],
-      ['rearrang', ['rearrange']],
+      ['composition', ['composition', 'short composition']],
+      ['summary', ['summary', 'unseen']],
+      ['matching', ['match', 'matching']],
+      ['re-arrang', ['re-arrang', 'rearrang']],
+      ['rearrang', ['rearrang', 're-arrang']],
+      ['substitution', ['substitution']],
+      ['gap filling with clues', ['with clues', 'clues']],
+      ['gap filling without clues', ['without clues', 'seen']],
       ['narration', ['narration', 'speech']],
       ['changing', ['changing', 'transformation', 'voice', 'degree']],
-      ['verb', ['verb']],
+      ['verb', ['verb', 'verbs']],
+      ['preposition', ['preposition']],
       ['tag', ['tag']],
-      ['connector', ['connector', 'linker']],
+      ['connector', ['connector', 'linker', 'linking']],
       ['suffix', ['suffix', 'prefix']],
       ['punctuation', ['punctuation', 'capital']],
       ['জ্যামিতি', ['জ্যামিতি', 'ত্রিভুজ', 'চতুর্ভুজ', 'বৃত্ত', 'রেখা', 'কোণ']],
@@ -742,7 +750,7 @@
     if (type === 'grammar' && total >= 2 && total <= 15 && /0\.5|০\.৫|অর্ধ/.test(ch)) {
       return { mode: 'per_question', unitMarks: 0.5, count: Math.round(total * 2), step: 2 };
     }
-    if ((type === 'gap' || type === 'matching' || type === 'rearrange') && total >= 3 && total <= 15 && Number.isInteger(total)) {
+    if ((type === 'gap' || type === 'matching' || type === 'rearrange' || type === 'grammar') && total >= 3 && total <= 15 && Number.isInteger(total)) {
       return { mode: 'per_question', unitMarks: 1, count: total, step: 1 };
     }
 
@@ -781,7 +789,7 @@
     };
   }
 
-  // ১৩টি স্থায়ী রেডিমেড টেমপ্লেট (নার্সারি/কেজি, প্রাথমিক, ইংরেজি ১ম/২য়, বাংলা ২য় ও মাধ্যমিক)
+  // ১৩টি স্থায়ী রেডিমেড টেমপ্লেট (আপডেটেড SSC-2028 ইংরেজি ১ম/২য় ও বাংলা ২য় পত্রসহ)
   function getMarksTemplates() {
     return [
       {
@@ -800,43 +808,39 @@
       },
       {
         id: 'english1_ssc', group: 'মাধ্যমিক (SSC / ৬ষ্ঠ–১০ম)',
-        label: 'ইংরেজি ১ম পত্র — নমুনা (Reading ৫০ + Writing ৫০ = ১০০)',
+        label: 'ইংরেজি ১ম পত্র — SSC-2028 (Reading ৭০ + Writing ৩০ = ১০০)',
         targets: { chapter: 20, model: 50, term: 100 },
         items: [
-          { id:'e1_1', section:'Reading Test', name:'MCQ (Seen Passage 1)', mode:'per_question', type:'mcq', unitMarks:1, count:7, step:1, choiceRule:'সব কয়টি আবশ্যিক' },
-          { id:'e1_2', section:'Reading Test', name:'Short Answer Questions (Seen 1)', mode:'per_question', type:'short', unitMarks:2, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক' },
-          { id:'e1_3', section:'Reading Test', name:'Gap filling without clues (Seen 2)', mode:'per_question', type:'gap', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি' },
-          { id:'e1_4', section:'Reading Test', name:'Information transfer / Table (Unseen)', mode:'per_question', type:'reading', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি' },
-          { id:'e1_5', section:'Reading Test', name:'Summary writing (Unseen)', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি সম্পূর্ণ' },
-          { id:'e1_6', section:'Reading Test', name:'Matching sentences', mode:'per_question', type:'matching', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি' },
-          { id:'e1_7', section:'Reading Test', name:'Rearranging sentences', mode:'per_question', type:'rearrange', unitMarks:1, count:8, step:1, choiceRule:'৮টি বাক্য সাজানো' },
-          { id:'e1_8', section:'Writing Test', name:'Paragraph writing', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'প্রশ্নানুযায়ী ১টি' },
-          { id:'e1_9', section:'Writing Test', name:'Completing a story', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি গল্প সমাপ্তি' },
-          { id:'e1_10', section:'Writing Test', name:'Graph / Chart description', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি বিশ্লেষণ' },
-          { id:'e1_11', section:'Writing Test', name:'Informal letter / Email', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি' },
-          { id:'e1_12', section:'Writing Test', name:'Dialogue writing', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি' }
+          { id:'e1_1',  section:'Part A - Reading', name:'MCQ (Seen passage)', mode:'per_question', type:'mcq', unitMarks:1, count:7, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['seen'] },
+          { id:'e1_2',  section:'Part A - Reading', name:'Answering questions (Seen passage)', mode:'per_question', type:'short', unitMarks:2, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['seen'] },
+          { id:'e1_3',  section:'Part A - Reading', name:'Gap filling without clues (Seen passage)', mode:'per_question', type:'gap', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['seen'] },
+          { id:'e1_4',  section:'Part A - Reading', name:'Information transfer (Unseen passage)', mode:'per_question', type:'reading', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['unseen'] },
+          { id:'e1_5',  section:'Part A - Reading', name:'Writing summary (Unseen passage)', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি সম্পূর্ণ', chapterKeywords:['unseen', 'summary'] },
+          { id:'e1_6',  section:'Part A - Reading', name:'Matching', mode:'per_question', type:'matching', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['matching', 'match'] },
+          { id:'e1_7',  section:'Part A - Reading', name:'Re-arranging sentences', mode:'per_question', type:'rearrange', unitMarks:1, count:8, step:1, choiceRule:'৮টি বাক্য সাজানো', chapterKeywords:['re-arranging', 'rearranging', 'rearrange'] },
+          { id:'e1_8',  section:'Part A - Reading', name:'Answer questions from poems', mode:'per_question', type:'short', unitMarks:2, count:5, step:1, choiceRule:'৮টি থেকে ৫টি', chapterKeywords:['poem', 'poems'] },
+          { id:'e1_9',  section:'Part A - Reading', name:'Answer questions from stories', mode:'per_question', type:'short', unitMarks:2, count:5, step:1, choiceRule:'৮টি থেকে ৫টি', chapterKeywords:['textbook stories', 'stories'] },
+          { id:'e1_10', section:'Part B - Writing', name:'Completing story', mode:'atomic', type:'written', unitMarks:15, count:1, choiceRule:'১টি গল্প সমাপ্তি', chapterKeywords:['completing story'] },
+          { id:'e1_11', section:'Part B - Writing', name:'Writing dialogue', mode:'atomic', type:'written', unitMarks:15, count:1, choiceRule:'১টি ডায়ালগ', chapterKeywords:['dialogue'] }
         ]
       },
       {
         id: 'english2_ssc', group: 'মাধ্যমিক (SSC / ৬ষ্ঠ–১০ম)',
-        label: 'ইংরেজি ২য় পত্র — নমুনা (Grammar ৬০ + Composition ৪০ = ১০০)',
+        label: 'ইংরেজি ২য় পত্র — SSC-2028 (Grammar ৬০ + Writing ৪০ = ১০০)',
         targets: { chapter: 20, model: 50, term: 100 },
         items: [
-          { id:'e2_1', section:'Grammar', name:'Gap filling with clues', mode:'per_question', type:'grammar', unitMarks:0.5, count:10, step:2, minCount:2, choiceRule:'সব কয়টি' },
-          { id:'e2_2', section:'Grammar', name:'Gap filling without clues', mode:'per_question', type:'grammar', unitMarks:0.5, count:10, step:2, minCount:2, choiceRule:'সব কয়টি' },
-          { id:'e2_3', section:'Grammar', name:'Substitution table', mode:'per_question', type:'reading', unitMarks:1, count:5, step:1, choiceRule:'৫টি অর্থপূর্ণ বাক্য' },
-          { id:'e2_4', section:'Grammar', name:'Right forms of verbs', mode:'per_question', type:'grammar', unitMarks:0.5, count:10, step:2, minCount:2, choiceRule:'সব কয়টি' },
-          { id:'e2_5', section:'Grammar', name:'Narrative style (Narration)', mode:'atomic', type:'grammar', unitMarks:5, count:1, choiceRule:'১টি অনুচ্ছেদ পরিবর্তন' },
-          { id:'e2_6', section:'Grammar', name:'Changing sentences', mode:'per_question', type:'grammar', unitMarks:1, count:10, step:1, choiceRule:'নির্দেশনা অনুযায়ী' },
-          { id:'e2_7', section:'Grammar', name:'Completing sentences', mode:'per_question', type:'grammar', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি' },
-          { id:'e2_8', section:'Grammar', name:'Suffixes and prefixes', mode:'per_question', type:'grammar', unitMarks:0.5, count:10, step:2, minCount:2, choiceRule:'সব কয়টি' },
-          { id:'e2_9', section:'Grammar', name:'Tag questions', mode:'per_question', type:'grammar', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি' },
-          { id:'e2_10', section:'Grammar', name:'Sentence connectors', mode:'per_question', type:'grammar', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি' },
-          { id:'e2_11', section:'Grammar', name:'Punctuation & capitalization', mode:'atomic', type:'grammar', unitMarks:5, count:1, choiceRule:'১টি অনুচ্ছেদ' },
-          { id:'e2_12', section:'Composition', name:'CV with cover letter', mode:'atomic', type:'written', unitMarks:8, count:1, choiceRule:'১টি সম্পূর্ণ' },
-          { id:'e2_13', section:'Composition', name:'Formal letter / Complaint / Notice', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি' },
-          { id:'e2_14', section:'Composition', name:'Paragraph writing', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি' },
-          { id:'e2_15', section:'Composition', name:'Short composition', mode:'atomic', type:'written', unitMarks:12, count:1, choiceRule:'১টি' }
+          { id:'e2_1',  section:'Part A - Grammar', name:'Gap filling with clues', mode:'per_question', type:'grammar', unitMarks:1, count:10, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['with clues', 'gap filling'] },
+          { id:'e2_2',  section:'Part A - Grammar', name:'Substitution table', mode:'per_question', type:'reading', unitMarks:1, count:5, step:1, choiceRule:'৫টি অর্থপূর্ণ বাক্য', chapterKeywords:['substitution'] },
+          { id:'e2_3',  section:'Part A - Grammar', name:'Right form of Verbs', mode:'per_question', type:'grammar', unitMarks:1, count:10, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['right form', 'verbs', 'verb'] },
+          { id:'e2_4',  section:'Part A - Grammar', name:'Changing sentences (Aff/Neg/Ass/Int/Excl/Simp/Comp/Cpx)', mode:'per_question', type:'grammar', unitMarks:1, count:10, step:1, choiceRule:'নির্দেশনা অনুযায়ী', chapterKeywords:['changing sentences', 'changing'] },
+          { id:'e2_5',  section:'Part A - Grammar', name:'Tag questions', mode:'per_question', type:'grammar', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['tag'] },
+          { id:'e2_6',  section:'Part A - Grammar', name:'Suffixes and Prefixes', mode:'per_question', type:'grammar', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['suffix', 'prefix'] },
+          { id:'e2_7',  section:'Part A - Grammar', name:'Preposition', mode:'per_question', type:'grammar', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['preposition'] },
+          { id:'e2_8',  section:'Part A - Grammar', name:'Connectors / Linking words', mode:'per_question', type:'grammar', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['connector', 'linking'] },
+          { id:'e2_9',  section:'Part A - Grammar', name:'Punctuation and Capitalization', mode:'per_question', type:'grammar', unitMarks:1, count:5, step:1, choiceRule:'সব কয়টি আবশ্যিক', chapterKeywords:['punctuation', 'capital'] },
+          { id:'e2_10', section:'Part B - Writing', name:'Writing paragraph', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি সম্পূর্ণ', chapterKeywords:['paragraph'] },
+          { id:'e2_11', section:'Part B - Writing', name:'Writing E-mail / letter / application', mode:'atomic', type:'written', unitMarks:10, count:1, choiceRule:'১টি সম্পূর্ণ', chapterKeywords:['e-mail', 'email', 'letter', 'application'] },
+          { id:'e2_12', section:'Part B - Writing', name:'Writing short composition', mode:'atomic', type:'written', unitMarks:20, count:1, choiceRule:'১টি সম্পূর্ণ', chapterKeywords:['short composition', 'composition'] }
         ]
       },
       {
@@ -1060,7 +1064,7 @@
     return `${toBn(item.count)}টি × ${formatBnNum(item.unitMarks)} — ${cr}`;
   }
 
-  // অখণ্ড একক মান + সঠিক 0/1 DP সাবসেট সলভার
+  // অখণ্ড একক মান + সঠিক 0/1 DP সাবসেট সলভার (কখনো একক মান ভাঙবে না)
   function buildSmartSelection(baseItems, targetMarks, options = {}) {
     const cleanBase = (Array.isArray(baseItems) && baseItems.length)
       ? baseItems.map((it, i) => normalizeUniversalItem(it, i)).filter(it => it.marks > 0)
@@ -1095,24 +1099,36 @@
     let matchedNote = '';
     if (focusChapter && focusChapter.name) {
       const chName = String(focusChapter.name).toLowerCase();
-      const chMatches = pool.filter(it => {
+      // আগে অখণ্ড (atomic) আইটেম খুঁজুন; না থাকলে সংশ্লিষ্ট টপিকের প্রশ্নভিত্তিক আইটেম অগ্রাধিকার দিন
+      const atomicMatches = pool.filter(it => {
         if (it.mode !== 'atomic') return false;
         const nm = it.name.toLowerCase();
         if (chName.includes(nm) || nm.includes(chName)) return true;
         return (it.chapterKeywords || []).some(kw => kw.length >= 2 && chName.includes(kw.toLowerCase()));
       });
-      if (chMatches.length) {
-        const best = chMatches.sort((a, b) => Math.abs(a.marks - tgt) - Math.abs(b.marks - tgt))[0];
+      if (atomicMatches.length) {
+        const best = atomicMatches.sort((a, b) => Math.abs(a.marks - tgt) - Math.abs(b.marks - tgt))[0];
         if (best.marks <= tgt) {
           lockedIds.add(best.id);
           matchedNote = `${best.name} (${formatBnNum(best.marks)}) অধ্যায়ভিত্তিক অন্তর্ভুক্ত`;
+        }
+      } else {
+        const divMatches = pool.filter(it => {
+          if (it.mode !== 'per_question') return false;
+          const nm = it.name.toLowerCase();
+          if (chName.includes(nm) || nm.includes(chName)) return true;
+          return (it.chapterKeywords || []).some(kw => kw.length >= 3 && chName.includes(kw.toLowerCase()));
+        });
+        if (divMatches.length) {
+          divMatches.forEach(it => { if (it.unitMarks <= tgt) lockedIds.add(it.id); });
+          matchedNote = `${divMatches.map(x => x.name).slice(0, 2).join(', ')} অধ্যায়ভিত্তিক অগ্রাধিকার`;
         }
       }
     }
 
     const chIsGrammarOnly = Boolean(
-      focusChapter && !lockedIds.size &&
-      /(ব্যাকরণ|সন্ধি|সমাস|কারক|ধ্বনি|বর্ণ|বাগধারা|বাক্য|grammar|verb|narration|tag|suffix|prefix|punctuation|connector)/i.test(focusChapter.name || '')
+      focusChapter &&
+      /(ব্যাকরণ|সন্ধি|সমাস|কারক|ধ্বনি|বর্ণ|বাগধারা|বাক্য|grammar|verb|narration|tag|suffix|prefix|punctuation|connector|preposition|substitution)/i.test(focusChapter.name || '')
     );
 
     const divItems = pool.filter(it => it.mode === 'per_question');
@@ -1151,15 +1167,19 @@
         else if (m % 2 === 0) bonus += 4;
         if (it.type === 'mcq' || it.type === 'cq' || it.type === 'short' || it.type === 'grammar') bonus += 8;
         if (chIsGrammarOnly) bonus += 45;
-        if (isLocked) bonus += 5000;
+        if (isLocked) bonus += 240 + (c * 2);
         if (tgt <= 25 && c > 20 && divItems.length > 1) bonus -= 4;
         opts.push({ count: c, units: u, bonus });
       }
       if (it.marks <= tgt + 0.001) {
         const uFull = Math.round(it.marks * U);
         if (!added.has(uFull)) {
-          opts.push({ count: it.count, units: uFull, bonus: 55 + (chIsGrammarOnly ? 45 : 0) + (isLocked ? 5000 : 0) });
+          opts.push({ count: it.count, units: uFull, bonus: 55 + (chIsGrammarOnly ? 45 : 0) + (isLocked ? 280 : 0) });
         }
+      }
+      // লকড প্রশ্নভিত্তিক আইটেমের ক্ষেত্রে অন্তত ০ অপশন ফ্যালব্যাক রাখো যেন DP কখনো ব্যর্থ না হয়
+      if (isLocked && !opts.some(o => o.count === 0)) {
+        opts.push({ count: 0, units: 0, bonus: 0 });
       }
       return { item: it, options: opts };
     };
@@ -1445,7 +1465,12 @@
     });
   }
 
-  // ==================== DEFAULT DATA ====================
+  // ==================== DEFAULT DATA & SUBJECT BUILDERS ====================
+  function cloneTplItems(tplId) {
+    const t = getMarksTemplates().find(x => x.id === tplId) || getMarksTemplates()[0];
+    return t.items.map((it, i) => normalizeUniversalItem({ ...it }, i));
+  }
+
   function getDefaultHolidays() {
     return [
       { id:'h1',  name:'শব-ই-মিরাজ', cat:'ধর্মীয়', start:'2027-01-06', end:'2027-01-06', origStart:'2027-01-06', origEnd:'2027-01-06', keep:true, lunar:true, keyDates:[] },
@@ -1534,9 +1559,119 @@
     ];
   }
 
-  function cloneTplItems(tplId) {
-    const t = getMarksTemplates().find(x => x.id === tplId) || getMarksTemplates()[0];
-    return t.items.map((it, i) => normalizeUniversalItem({ ...it }, i));
+  function createEnglish1SSC2028Subject() {
+    const e1 = cloneTplItems('english1_ssc');
+    const e1Pick = (id, cnt) => { const x = e1.find(it => it.id === id); return normalizeUniversalItem({ ...x, count: cnt }, 0); };
+    return {
+      id: 'sub_c10_eng1', classId: 'c10', name: 'ইংরেজি ১ম পত্র', code: '107', teacher: 'কামরুল স্যার',
+      fullBookBeforeTerm3: true,
+      examTargets: { chapter: 20, model: 50, term: 100 },
+      marksItems: e1,
+      marksBreakdown: deriveBreakdownFromItems(e1),
+      examMarks: {},
+      groups: [
+        { id:'e1g1', code:'ক', name:'Seen Passages (Q.1–3)', desc:'১৭টি প্যাসেজ × ৩ লেকচার (২ আলোচনা + ১ পরীক্ষা) = ৫১ লেকচার' },
+        { id:'e1g2', code:'খ', name:'Unseen Passages (Q.4–5)', desc:'আলোচনা + পরীক্ষা সমন্বিত = ৬১ লেকচার' },
+        { id:'e1g3', code:'গ', name:'Matching & Re-arranging (Q.6–7)', desc:'কলাম মিলকরণ ও বাক্য সাজানো = ১০ লেকচার' },
+        { id:'e1g4', code:'ঘ', name:'Poems & Textbook Stories (Q.8–9)', desc:'Poems ৬ + Stories ৭ = ১৩ লেকচার' },
+        { id:'e1g5', code:'ঙ', name:'Writing: Story & Dialogue (Q.10–11)', desc:'Completing Story ১৫ + Dialogue ১২ = ২৭ লেকচার' }
+      ],
+      chapters: [
+        // টার্ম-১ (মডেল-১ এর আগে: ২৮ লেকচার)
+        { id:'e1c01', num:1,  name:'Seen Passages 1–3 (Q.1–3)', groupCode:'ক', term:1, phase:'pre', hard:false, lectures:9,  ct:3, concept:'প্রতি প্যাসেজে ২ দিন আলোচনা + ১ দিন পরীক্ষা (৩×৩=৯)', chExamDone:false },
+        { id:'e1c02', num:2,  name:'Unseen Passages Set 1A (Q.4–5)', groupCode:'খ', term:1, phase:'pre', hard:false, lectures:10, ct:2, concept:'Information transfer ও Summary অনুশীলন', chExamDone:false },
+        { id:'e1c03', num:3,  name:'Matching & Re-arranging 1A (Q.6–7)', groupCode:'গ', term:1, phase:'pre', hard:false, lectures:2,  ct:1, concept:'Q.6 (৫) ও Q.7 (৮) অনুশীলন', chExamDone:false },
+        { id:'e1c04', num:4,  name:'Poems — Unit 1 (Q.8)', groupCode:'ঘ', term:1, phase:'pre', hard:false, lectures:1,  ct:1, concept:'কবিতার ভাবার্থ ও প্রশ্নোত্তর', chExamDone:false },
+        { id:'e1c05', num:5,  name:'Textbook Stories — Unit 1 (Q.9)', groupCode:'ঘ', term:1, phase:'pre', hard:false, lectures:1,  ct:1, concept:'গল্পভিত্তিক প্রশ্নোত্তর অনুশীলন', chExamDone:false },
+        { id:'e1c06', num:6,  name:'Completing Story Set 1A (Q.10)', groupCode:'ঙ', term:1, phase:'pre', hard:false, lectures:3,  ct:1, concept:'অখণ্ড ১৫ মার্কের গল্প সমাপ্তি', chExamDone:false },
+        { id:'e1c07', num:7,  name:'Writing Dialogue Set 1A (Q.11)', groupCode:'ঙ', term:1, phase:'pre', hard:false, lectures:2,  ct:1, concept:'অখণ্ড ১৫ মার্কের ডায়ালগ', chExamDone:false },
+        // টার্ম-১ (মডেল-১ এর পরে: ২৭ লেকচার)
+        { id:'e1c08', num:8,  name:'Seen Passages 4–6 (Q.1–3)', groupCode:'ক', term:1, phase:'post', hard:false, lectures:9,  ct:3, concept:'প্রতি প্যাসেজে ২ আলোচনা + ১ পরীক্ষা', chExamDone:false },
+        { id:'e1c09', num:9,  name:'Unseen Passages Set 1B (Q.4–5)', groupCode:'খ', term:1, phase:'post', hard:false, lectures:10, ct:2, concept:'Info transfer ও Summary', chExamDone:false },
+        { id:'e1c10', num:10, name:'Matching & Re-arranging 1B (Q.6–7)', groupCode:'গ', term:1, phase:'post', hard:false, lectures:2,  ct:1, concept:'বাক্য মিলকরণ ও ক্রমবিন্যাস', chExamDone:false },
+        { id:'e1c11', num:11, name:'Poems — Unit 2 (Q.8)', groupCode:'ঘ', term:1, phase:'post', hard:false, lectures:1,  ct:1, concept:'কবিতার প্রশ্নোত্তর (যেকোনো ৫টি)', chExamDone:false },
+        { id:'e1c12', num:12, name:'Textbook Stories — Unit 2 (Q.9)', groupCode:'ঘ', term:1, phase:'post', hard:false, lectures:1,  ct:1, concept:'গল্পের প্রশ্নোত্তর (যেকোনো ৫টি)', chExamDone:false },
+        { id:'e1c13', num:13, name:'Completing Story Set 1B (Q.10)', groupCode:'ঙ', term:1, phase:'post', hard:false, lectures:2,  ct:1, concept:'গল্প সমাপ্তি অনুশীলন (১৫ মার্ক)', chExamDone:false },
+        { id:'e1c14', num:14, name:'Writing Dialogue Set 1B (Q.11)', groupCode:'ঙ', term:1, phase:'post', hard:false, lectures:2,  ct:1, concept:'ডায়ালগ অনুশীলন (১৫ মার্ক)', chExamDone:false },
+        // টার্ম-২ (মডেল-২ এর আগে: ২৮ লেকচার)
+        { id:'e1c15', num:15, name:'Seen Passages 7–9 (Q.1–3)', groupCode:'ক', term:2, phase:'pre', hard:false, lectures:9,  ct:3, concept:'প্রতি প্যাসেজে ২ আলোচনা + ১ পরীক্ষা', chExamDone:false },
+        { id:'e1c16', num:16, name:'Unseen Passages Set 2A (Q.4–5)', groupCode:'খ', term:2, phase:'pre', hard:false, lectures:11, ct:3, concept:'Info transfer ও Summary', chExamDone:false },
+        { id:'e1c17', num:17, name:'Matching & Re-arranging 2A (Q.6–7)', groupCode:'গ', term:2, phase:'pre', hard:false, lectures:1,  ct:1, concept:'কুইক প্র্যাকটিস সেশন', chExamDone:false },
+        { id:'e1c18', num:18, name:'Poems — Unit 3 (Q.8)', groupCode:'ঘ', term:2, phase:'pre', hard:false, lectures:1,  ct:1, concept:'কবিতার প্রশ্নোত্তর ও থিম', chExamDone:false },
+        { id:'e1c19', num:19, name:'Textbook Stories — Unit 3 (Q.9)', groupCode:'ঘ', term:2, phase:'pre', hard:false, lectures:1,  ct:1, concept:'গল্পের প্রশ্নোত্তর', chExamDone:false },
+        { id:'e1c20', num:20, name:'Completing Story Set 2A (Q.10)', groupCode:'ঙ', term:2, phase:'pre', hard:false, lectures:3,  ct:1, concept:'গল্প সমাপ্তি (১৫ মার্ক)', chExamDone:false },
+        { id:'e1c21', num:21, name:'Writing Dialogue Set 2A (Q.11)', groupCode:'ঙ', term:2, phase:'pre', hard:false, lectures:2,  ct:1, concept:'ডায়ালগ রাইটিং (১৫ মার্ক)', chExamDone:false },
+        // টার্ম-২ (মডেল-২ এর পরে: ২৮ লেকচার)
+        { id:'e1c22', num:22, name:'Seen Passages 10–12 (Q.1–3)', groupCode:'ক', term:2, phase:'post', hard:false, lectures:9,  ct:3, concept:'প্রতি প্যাসেজে ২ আলোচনা + ১ পরীক্ষা', chExamDone:false },
+        { id:'e1c23', num:23, name:'Unseen Passages Set 2B (Q.4–5)', groupCode:'খ', term:2, phase:'post', hard:false, lectures:10, ct:2, concept:'Info transfer ও Summary', chExamDone:false },
+        { id:'e1c24', num:24, name:'Matching & Re-arranging 2B (Q.6–7)', groupCode:'গ', term:2, phase:'post', hard:false, lectures:2,  ct:1, concept:'Matching ও Re-arrange টেস্ট', chExamDone:false },
+        { id:'e1c25', num:25, name:'Poems — Unit 4 (Q.8)', groupCode:'ঘ', term:2, phase:'post', hard:false, lectures:1,  ct:1, concept:'কবিতার প্রশ্নোত্তর', chExamDone:false },
+        { id:'e1c26', num:26, name:'Textbook Stories — Unit 4–5 (Q.9)', groupCode:'ঘ', term:2, phase:'post', hard:false, lectures:2,  ct:1, concept:'গল্পভিত্তিক ২টি সেশন', chExamDone:false },
+        { id:'e1c27', num:27, name:'Completing Story Set 2B (Q.10)', groupCode:'ঙ', term:2, phase:'post', hard:false, lectures:2,  ct:1, concept:'গল্প সমাপ্তি (১৫ মার্ক)', chExamDone:false },
+        { id:'e1c28', num:28, name:'Writing Dialogue Set 2B (Q.11)', groupCode:'ঙ', term:2, phase:'post', hard:false, lectures:2,  ct:1, concept:'ডায়ালগ রাইটিং (১৫ মার্ক)', chExamDone:false },
+        // টার্ম-৩ (মডেল-৩ এর আগে: ২৬ লেকচার)
+        { id:'e1c29', num:29, name:'Seen Passages 13–15 (Q.1–3)', groupCode:'ক', term:3, phase:'pre', hard:false, lectures:9,  ct:3, concept:'প্রতি প্যাসেজে ২ আলোচনা + ১ পরীক্ষা', chExamDone:false },
+        { id:'e1c30', num:30, name:'Unseen Passages Set 3A (Q.4–5)', groupCode:'খ', term:3, phase:'pre', hard:false, lectures:10, ct:2, concept:'Info transfer ও Summary', chExamDone:false },
+        { id:'e1c31', num:31, name:'Matching & Re-arranging 3A (Q.6–7)', groupCode:'গ', term:3, phase:'pre', hard:false, lectures:1,  ct:1, concept:'কুইক প্র্যাকটিস সেশন', chExamDone:false },
+        { id:'e1c32', num:32, name:'Poems — Unit 5 (Q.8)', groupCode:'ঘ', term:3, phase:'pre', hard:false, lectures:1,  ct:1, concept:'কবিতার প্রশ্নোত্তর', chExamDone:false },
+        { id:'e1c33', num:33, name:'Textbook Stories — Unit 6 (Q.9)', groupCode:'ঘ', term:3, phase:'pre', hard:false, lectures:1,  ct:1, concept:'গল্পের প্রশ্নোত্তর', chExamDone:false },
+        { id:'e1c34', num:34, name:'Completing Story Set 3A (Q.10)', groupCode:'ঙ', term:3, phase:'pre', hard:false, lectures:2,  ct:1, concept:'গল্প সমাপ্তি (১৫ মার্ক)', chExamDone:false },
+        { id:'e1c35', num:35, name:'Writing Dialogue Set 3A (Q.11)', groupCode:'ঙ', term:3, phase:'pre', hard:false, lectures:2,  ct:1, concept:'ডায়ালগ রাইটিং (১৫ মার্ক)', chExamDone:false },
+        // টার্ম-৩ (মডেল-৩ এর পরে: ২৫ লেকচার — ১৬২ লেকচার সম্পন্ন!)
+        { id:'e1c36', num:36, name:'Seen Passages 16–17 (Q.1–3)', groupCode:'ক', term:3, phase:'post', hard:false, lectures:6,  ct:2, concept:'শেষ ২টি সিন প্যাসেজ (২×৩=৬)', chExamDone:false },
+        { id:'e1c37', num:37, name:'Unseen Passages Set 3B (Q.4–5)', groupCode:'খ', term:3, phase:'post', hard:false, lectures:10, ct:2, concept:'শেষ ১০টি আনসিন সেশন', chExamDone:false },
+        { id:'e1c38', num:38, name:'Matching & Re-arranging 3B (Q.6–7)', groupCode:'গ', term:3, phase:'post', hard:false, lectures:2,  ct:1, concept:'চূড়ান্ত Matching/Re-arrange', chExamDone:false },
+        { id:'e1c39', num:39, name:'Poems — Unit 6 (Q.8)', groupCode:'ঘ', term:3, phase:'post', hard:false, lectures:1,  ct:1, concept:'শেষ কবিতা ও রিভিশন', chExamDone:false },
+        { id:'e1c40', num:40, name:'Textbook Stories — Unit 7 (Q.9)', groupCode:'ঘ', term:3, phase:'post', hard:false, lectures:1,  ct:1, concept:'শেষ গল্প ও রিভিশন', chExamDone:false },
+        { id:'e1c41', num:41, name:'Completing Story Set 3B (Q.10)', groupCode:'ঙ', term:3, phase:'post', hard:false, lectures:3,  ct:1, concept:'বোর্ড স্ট্যান্ডার্ড গল্প সমাপ্তি', chExamDone:false },
+        { id:'e1c42', num:42, name:'Writing Dialogue Set 3B (Q.11)', groupCode:'ঙ', term:3, phase:'post', hard:false, lectures:2,  ct:1, concept:'বোর্ড স্ট্যান্ডার্ড ডায়ালগ', chExamDone:false }
+      ],
+      modelConfigs: [
+        { modelNo:1, mode:'first-half', chFrom:1, chTo:7, marks:50, discussion:'মডেল-১ (৫০ মার্ক): Seen (Q.1=7, Q.2=10, Q.3=5) + Matching (5) + Re-arrange (8) + Completing Story (15)।', customItems:[e1Pick('e1_1', 7), e1Pick('e1_2', 5), e1Pick('e1_3', 5), e1Pick('e1_6', 5), e1Pick('e1_7', 8), e1Pick('e1_10', 1)] },
+        { modelNo:2, mode:'first-half', chFrom:15, chTo:21, marks:50, discussion:'মডেল-২ (৫০ মার্ক): Unseen (Q.4=5, Q.5=10) + Poems (10) + Stories (10) + Writing Dialogue (15)।', customItems:[e1Pick('e1_4', 5), e1Pick('e1_5', 1), e1Pick('e1_8', 5), e1Pick('e1_9', 5), e1Pick('e1_11', 1)] },
+        { modelNo:3, mode:'first-half', chFrom:29, chTo:35, marks:50, discussion:'মডেল-৩ (৫০ মার্ক): Seen (Q.1=7, Q.2=10, Q.3=5) + Info Transfer (5) + Re-arrange (8) + Completing Story (15)।', customItems:[e1Pick('e1_1', 7), e1Pick('e1_2', 5), e1Pick('e1_3', 5), e1Pick('e1_4', 5), e1Pick('e1_7', 8), e1Pick('e1_10', 1)] },
+        { modelNo:4, mode:'full-term', chFrom:1, chTo:42, marks:50, discussion:'মডেল-৪ (টেস্ট প্রস্তুতি রিভিশন ৫০ মার্ক): MCQ (7) + Info Transfer (5) + Summary (10) + Matching (5) + Re-arrange (8) + Dialogue (15)।', customItems:[e1Pick('e1_1', 7), e1Pick('e1_4', 5), e1Pick('e1_5', 1), e1Pick('e1_6', 5), e1Pick('e1_7', 8), e1Pick('e1_11', 1)] }
+      ],
+      logs: {}
+    };
+  }
+
+  function createEnglish2SSC2028Subject() {
+    const e2 = cloneTplItems('english2_ssc');
+    const e2Pick = (id, cnt) => { const x = e2.find(it => it.id === id); return normalizeUniversalItem({ ...x, count: cnt }, 0); };
+    return {
+      id: 'sub_c10_eng2', classId: 'c10', name: 'ইংরেজি ২য় পত্র', code: '108', teacher: 'কামরুল স্যার',
+      fullBookBeforeTerm3: true,
+      examTargets: { chapter: 20, model: 50, term: 100 },
+      marksItems: e2,
+      marksBreakdown: deriveBreakdownFromItems(e2),
+      examMarks: {},
+      groups: [
+        { id:'eg1', code:'ক', name:'Part A - Grammar (৬০ মার্ক)', desc:'SSC-2028: ৯টি আইটেম (প্রতিটি প্রশ্ন ১ নম্বর; The Royal Scientific ২০২৬ পৃ.১০–১৩৬+)' },
+        { id:'eg2', code:'খ', name:'Part B - Writing (৪০ মার্ক)', desc:'Paragraph ১০ + E-mail/Letter/Application ১০ + Short Composition ২০' }
+      ],
+      chapters: [
+        { id:'e2c01', num:1,  name:'Gap filling with clues (Q.1)', groupCode:'ক', term:1, phase:'pre',  hard:false, lectures:8,  ct:1, concept:'পৃ. ১০–২৭ (~১৮ পৃ.) • ১×১০ = ১০', chExamDone:false },
+        { id:'e2c02', num:2,  name:'Substitution table (Q.2)', groupCode:'ক', term:1, phase:'pre',  hard:false, lectures:5,  ct:1, concept:'পৃ. ২৮–৪০ (~১৩ পৃ.) • ১×৫ = ৫', chExamDone:false },
+        { id:'e2c03', num:3,  name:'Writing paragraph (Q.10)', groupCode:'খ', term:1, phase:'pre',  hard:false, lectures:4,  ct:1, concept:'অখণ্ড ১০ মার্ক', chExamDone:false },
+        { id:'e2c04', num:4,  name:'Right form of Verbs (Q.3)', groupCode:'ক', term:1, phase:'post', hard:true,  lectures:8,  ct:1, concept:'পৃ. ৪১–৫৫ (~১৫ পৃ.) • ১×১০ = ১০', chExamDone:false },
+        { id:'e2c05', num:5,  name:'Changing sentences (Q.4)', groupCode:'ক', term:2, phase:'pre',  hard:true,  lectures:10, ct:2, concept:'পৃ. ৫৬–৭৭ (~২২ পৃ.) • ১×১০ = ১০', chExamDone:false },
+        { id:'e2c06', num:6,  name:'Tag questions (Q.5)', groupCode:'ক', term:2, phase:'pre',  hard:false, lectures:5,  ct:1, concept:'পৃ. ৭৮–৮৭ (~১০ পৃ.) • ১×৫ = ৫', chExamDone:false },
+        { id:'e2c07', num:7,  name:'Writing E-mail / letter / application (Q.11)', groupCode:'খ', term:2, phase:'post', hard:false, lectures:4,  ct:1, concept:'অখণ্ড ১০ মার্ক', chExamDone:false },
+        { id:'e2c08', num:8,  name:'Suffixes and Prefixes (Q.6)', groupCode:'ক', term:2, phase:'post', hard:true,  lectures:9,  ct:1, concept:'পৃ. ৮৮–১০৯ (~২২ পৃ.) • ১×৫ = ৫', chExamDone:false },
+        { id:'e2c09', num:9,  name:'Preposition (Q.7)', groupCode:'ক', term:3, phase:'pre',  hard:false, lectures:8,  ct:1, concept:'পৃ. ১১০–১২৬ (~১৭ পৃ.) • ১×৫ = ৫', chExamDone:false },
+        { id:'e2c10', num:10, name:'Connectors / Linking words (Q.8)', groupCode:'ক', term:3, phase:'pre',  hard:false, lectures:5,  ct:1, concept:'পৃ. ১২৭–১৩৫ (~৯ পৃ.) • ১×৫ = ৫', chExamDone:false },
+        { id:'e2c11', num:11, name:'Punctuation and Capitalization (Q.9)', groupCode:'ক', term:3, phase:'post', hard:false, lectures:4,  ct:1, concept:'পৃ. ১৩৬+ • ১×৫ = ৫', chExamDone:false },
+        { id:'e2c12', num:12, name:'Writing short composition (Q.12)', groupCode:'খ', term:3, phase:'post', hard:true,  lectures:5,  ct:1, concept:'অখণ্ড ২০ মার্ক', chExamDone:false }
+      ],
+      modelConfigs: [
+        { modelNo:1, mode:'first-half', chFrom:1, chTo:3, marks:50, discussion:'মডেল-১ (৫০ মার্ক): Gap w/clues (10) + Table (5) + Verbs (10) + Changing (10) + Tag (5) + Paragraph (10)।', customItems:[e2Pick('e2_1', 10), e2Pick('e2_2', 5), e2Pick('e2_3', 10), e2Pick('e2_4', 10), e2Pick('e2_5', 5), e2Pick('e2_10', 1)] },
+        { modelNo:2, mode:'first-half', chFrom:5, chTo:6, marks:50, discussion:'মডেল-২ (৫০ মার্ক): Verbs (10) + Changing (10) + Tag (5) + Suffix/Prefix (5) + Paragraph (10) + E-mail/Letter (10)।', customItems:[e2Pick('e2_3', 10), e2Pick('e2_4', 10), e2Pick('e2_5', 5), e2Pick('e2_6', 5), e2Pick('e2_10', 1), e2Pick('e2_11', 1)] },
+        { modelNo:3, mode:'first-half', chFrom:9, chTo:10, marks:50, discussion:'মডেল-৩ (৫০ মার্ক): Gap w/clues (10) + Suffix/Prefix (5) + Preposition (5) + Connectors (5) + Punctuation (5) + Composition (20)।', customItems:[e2Pick('e2_1', 10), e2Pick('e2_6', 5), e2Pick('e2_7', 5), e2Pick('e2_8', 5), e2Pick('e2_9', 5), e2Pick('e2_12', 1)] },
+        { modelNo:4, mode:'full-term', chFrom:1, chTo:12, marks:50, discussion:'মডেল-৪ (টেস্ট প্রস্তুতি রিভিশন ৫০ মার্ক): Gap w/clues (10) + Verbs (10) + Changing (10) + Short Composition (20)।', customItems:[e2Pick('e2_1', 10), e2Pick('e2_3', 10), e2Pick('e2_4', 10), e2Pick('e2_12', 1)] }
+      ],
+      logs: {}
+    };
   }
 
   function getDefaultSubjects() {
@@ -1616,31 +1751,8 @@
       logs: {}
     };
 
-    const e2 = cloneTplItems('english2_ssc');
-    const english2_10 = {
-      id: 'sub_c10_eng2', classId: 'c10', name: 'ইংরেজি ২য় পত্র', code: '108', teacher: 'কামরুল স্যার',
-      fullBookBeforeTerm3: true,
-      examTargets: { chapter: 20, model: 50, term: 100 },
-      marksItems: e2,
-      marksBreakdown: deriveBreakdownFromItems(e2),
-      examMarks: {},
-      groups: [
-        { id:'eg1', code:'ক', name:'Grammar (৬০ মার্ক)', desc:'০.৫ ও ১ একক মানের ব্যাকরণ অংশ' },
-        { id:'eg2', code:'খ', name:'Composition (৪০ মার্ক)', desc:'CV, Formal Letter, Paragraph ও Short Composition' }
-      ],
-      chapters: [
-        { id:'e2c1', num:1, name:'Gap filling with & without clues', groupCode:'ক', term:1, hard:false, lectures:6, ct:1, concept:'০.৫×১০ = ৫ প্রতিটি', chExamDone:false },
-        { id:'e2c2', num:2, name:'Right forms of verbs', groupCode:'ক', term:1, hard:true, lectures:7, ct:1, concept:'০.৫×১০ = ৫', chExamDone:false },
-        { id:'e2c3', num:3, name:'Paragraph writing', groupCode:'খ', term:1, hard:false, lectures:4, ct:1, concept:'অখণ্ড ১০ মার্ক', chExamDone:false },
-        { id:'e2c4', num:4, name:'Changing sentences & Narration', groupCode:'ক', term:2, hard:true, lectures:8, ct:2, concept:'১০ + ৫ = ১৫ মার্ক', chExamDone:false },
-        { id:'e2c5', num:5, name:'Completing sentences & Suffix-Prefix', groupCode:'ক', term:2, hard:false, lectures:6, ct:1, concept:'৫ + ৫ = ১০ মার্ক', chExamDone:false },
-        { id:'e2c6', num:6, name:'CV with cover letter & Formal letter', groupCode:'খ', term:2, hard:false, lectures:5, ct:1, concept:'৮ + ১০ = ১৮ মার্ক', chExamDone:false },
-        { id:'e2c7', num:7, name:'Tag questions, Connectors & Punctuation', groupCode:'ক', term:3, hard:false, lectures:6, ct:1, concept:'৫+৫+৫ = ১৫ মার্ক', chExamDone:false },
-        { id:'e2c8', num:8, name:'Short composition', groupCode:'খ', term:3, hard:false, lectures:5, ct:1, concept:'অখণ্ড ১২ মার্ক', chExamDone:false }
-      ],
-      modelConfigs: [1,2,3,4].map(n => ({ modelNo:n, mode: n === 4 ? 'full-term' : 'first-half', chFrom:1, chTo:1, marks:50, customItems:null, discussion:`ইংরেজি ২য় পত্র মডেল-${toBn(n)} (অখণ্ড একক মান অক্ষুণ্ণ)।` })),
-      logs: {}
-    };
+    const english1_10 = createEnglish1SSC2028Subject();
+    const english2_10 = createEnglish2SSC2028Subject();
 
     const pmItems = cloneTplItems('primary_math');
     const math5 = {
@@ -1688,7 +1800,7 @@
       logs: {}
     };
 
-    return [math10, bangla2_10, english2_10, math5, nurseryBn];
+    return [math10, bangla2_10, english1_10, english2_10, math5, nurseryBn];
   }
 
   function getDefaultRoutines() {
@@ -1697,8 +1809,8 @@
       c10[d] = {
         p1: { subjectName:'সাধারণ গণিত', teacher:'বদিউজ্জামান স্যার', room:'কক্ষ-১০' },
         p2: { subjectName:'বাংলা ২য় পত্র', teacher:'নাজমা ম্যাডাম', room:'কক্ষ-১০' },
-        p3: { subjectName:'ইংরেজি ২য় পত্র', teacher:'কামরুল স্যার', room:'কক্ষ-১০' },
-        p4: { subjectName:'পদার্থবিজ্ঞান', teacher:'তারিক স্যার', room:'কক্ষ-১০' },
+        p3: { subjectName:'ইংরেজি ১ম পত্র', teacher:'কামরুল স্যার', room:'কক্ষ-১০' },
+        p4: { subjectName:'ইংরেজি ২য় পত্র', teacher:'কামরুল স্যার', room:'কক্ষ-১০' },
         p5: { subjectName:'রসায়ন', teacher:'সালমা ম্যাডাম', room:'কক্ষ-১০' },
         p6: { subjectName:'তথ্য ও যোগাযোগ প্রযুক্তি', teacher:'রহিম স্যার', room:'ল্যাব' }
       };
@@ -1768,6 +1880,7 @@
       if (!raw) return base;
       const p = JSON.parse(raw);
       if (!p || typeof p !== 'object') return base;
+      const prevVer = Number(p.version) || 0;
 
       if (p.settings && typeof p.settings === 'object') {
         base.settings.schoolName = SCHOOL_DEFAULT;
@@ -1815,6 +1928,11 @@
       if (p.routines && typeof p.routines === 'object') base.routines = p.routines;
       if (Array.isArray(p.subjects) && p.subjects.length) {
         base.subjects = p.subjects.map(s => {
+          // v7 -> v8 নিরাপদ আপগ্রেড: পুরনো ০.৫-মার্ক প্লেসহোল্ডার ইংরেজি ২য় পত্র থাকলে SSC-2028 কাঠামোতে আপডেট
+          if (prevVer < 8 && s.id === 'sub_c10_eng2' && Array.isArray(s.marksItems) && s.marksItems.some(it => it.id === 'e2_1' && Number(it.unitMarks) === 0.5)) {
+            return createEnglish2SSC2028Subject();
+          }
+
           const items = (Array.isArray(s.marksItems) && s.marksItems.length)
             ? s.marksItems.map((it, idx) => normalizeUniversalItem(it, idx))
             : buildItemsFromBreakdown(s.marksBreakdown);
@@ -1865,6 +1983,11 @@
             modelConfigs
           };
         });
+
+        // v8 মাইগ্রেশন: পুরনো সেভে দশম শ্রেণিতে ইংরেজি ১ম পত্র না থাকলে ১৬২ লেকচারের প্ল্যানসহ যোগ করা
+        if (prevVer < 8 && !base.subjects.some(s => s.classId === 'c10' && /ইংরেজি ১ম|english 1st/i.test(s.name || ''))) {
+          base.subjects.push(createEnglish1SSC2028Subject());
+        }
       }
 
       if (Array.isArray(p.apiKeys)) {
@@ -1883,6 +2006,7 @@
         if (!isValidISO(base.ui.dashDate)) base.ui.dashDate = base.settings.startDate;
         if (!base.ui.aiScanMode) base.ui.aiScanMode = 'per-image';
       }
+      base.version = SCHEMA_VERSION;
     } catch (err) {
       console.warn('State load fallback:', err);
     }
@@ -1916,8 +2040,8 @@
       if (!silent) toast('স্টোরেজ পূর্ণ! কিছু স্বাক্ষর বা ব্যাকআপ মুছে নিন।', 'err');
     }
   }
-// === [END OF PART 1 / 3 — এখানে পার্ট ২ পেস্ট করুন] ===
-    // === [PART 2 / 3 — এখানে পার্ট ১-এর ঠিক নিচে পেস্ট করুন] ===
+// === [END OF PART 2 / 4 — এখানে পার্ট ৩ পেস্ট করুন] ===
+    // === [PART 3 / 4 — এখানে পার্ট ২-এর ঠিক নিচে পেস্ট করুন] ===
 
   // ==================== HOLIDAY & CALENDAR ENGINE ====================
   function getHolidayMap() {
@@ -2045,6 +2169,7 @@
     const tc = termCount === 3 ? 3 : 4;
     const byGrp = {};
     chapters.forEach(c => {
+      c.phase = '';
       const g = c.groupCode || 'ক';
       if (!byGrp[g]) byGrp[g] = [];
       byGrp[g].push(c);
@@ -2065,6 +2190,7 @@
     return chapters;
   }
 
+  // explicit phase ('pre' | 'post') সাপোর্টসহ মডেল সিলেবাস নির্ধারণ
   function getModelHalfChapters(sub, modelNo) {
     const t = Number(modelNo);
     const allChs = sub.chapters || [];
@@ -2087,6 +2213,18 @@
         return n >= from && n <= to;
       });
       return picked.length ? picked : termChs.slice(0, Math.max(1, Math.ceil(termChs.length / 2)));
+    }
+
+    const hasExplicitPhase = termChs.some(c => c.phase === 'pre' || c.phase === 'post');
+    if (hasExplicitPhase) {
+      const preChs = termChs.filter(c => c.phase === 'pre');
+      const postChs = termChs.filter(c => c.phase === 'post');
+      const unphased = termChs.filter(c => c.phase !== 'pre' && c.phase !== 'post');
+      if (mode === 'second-half') {
+        const res = postChs.concat(unphased);
+        return res.length ? res : preChs;
+      }
+      return preChs.length ? preChs : termChs.slice(0, Math.ceil(termChs.length / 2));
     }
 
     const byGrp = {};
@@ -2487,6 +2625,7 @@
 
   function buildSubjectReportHTML(cls, sub, sched, tpl) {
     const fullBook = isClass10FullBook(sub);
+    const totalLectures = (sub.chapters || []).reduce((s, c) => s + (Number(c.lectures) || 0), 0);
     const tplLabels = {
       teacher: 'শিক্ষক কপি (স্বাক্ষরসহ)',
       parent: 'অভিভাবক কপি',
@@ -2495,7 +2634,7 @@
     };
     const head = buildOfficialHeaderHTML(
       `${cls.name} — ${sub.name} (${tplLabels[tpl] || 'রিপোর্ট'})${fullBook ? ' [SSC ৩-টার্মে সম্পূর্ণ বই]' : ''}`,
-      `শিক্ষক: ${sub.teacher || '________'} | কার্যদিবস: ${formatBnDate(state.settings.startDate)} হতে ${formatBnDate(state.settings.endDate)} (শুধু শুক্রবার বন্ধ) | মোট অধ্যায়: ${toBn((sub.chapters || []).length)}টি`
+      `শিক্ষক: ${sub.teacher || '________'} | কার্যদিবস: ${formatBnDate(state.settings.startDate)} হতে ${formatBnDate(state.settings.endDate)} (শুধু শুক্রবার বন্ধ) | ইউনিট: ${toBn((sub.chapters || []).length)}টি | মোট লেকচার: ${toBn(totalLectures)}টি`
     );
     const marksTable = buildMarksTableHTML(sub);
 
@@ -2514,16 +2653,16 @@
             : `টার্ম-${toBn(e.num)} (${getModelModeLabel(mc.mode)}): ${halfChs.map(c => c.name).join(', ') || '—'}`;
         } else {
           const tChs = (sub.chapters || []).filter(c => Number(c.term) === e.num);
-          syl = info.isFullBook ? `সম্পূর্ণ বই ১০০% (${toBn((sub.chapters || []).length)}টি অধ্যায়)` : `টার্ম-${toBn(e.num)} পূর্ণ (${toBn(tChs.length)}টি অধ্যায়)`;
+          syl = info.isFullBook ? `সম্পূর্ণ বই ১০০% (${toBn((sub.chapters || []).length)}টি ইউনিট / ${toBn(totalLectures)} লেকচার)` : `টার্ম-${toBn(e.num)} পূর্ণ (${toBn(tChs.length)}টি অধ্যায়)`;
         }
         return `<tr><td><b>${esc(info.name)}</b></td><td>${esc(mLine)}</td><td style="white-space:nowrap;">${formatBnShort(e.start)} – ${formatBnShort(e.end)}<br>(${toBn(e.days)} দিন)</td><td>${esc(syl)}</td></tr>`;
       }).join('');
-      const chRows = (sub.chapters || []).map((c, i) => `<tr><td>${toBn(c.num || i + 1)}. ${esc(c.name)}</td><td>${esc(c.groupCode || '—')}</td><td>টার্ম-${toBn(c.term)}</td><td style="text-align:center;">${toBn(c.lectures || 0)}</td><td style="text-align:center;">${toBn(c.ct || 0)}</td><td>${esc(c.concept || '')}</td></tr>`).join('');
+      const chRows = (sub.chapters || []).map((c, i) => `<tr><td>${toBn(c.num || i + 1)}. ${esc(c.name)}</td><td>${esc(c.groupCode || '—')}</td><td>টার্ম-${toBn(c.term)}${c.phase === 'pre' ? ' (আগে)' : (c.phase === 'post' ? ' (পরে)' : '')}</td><td style="text-align:center;">${toBn(c.lectures || 0)}</td><td style="text-align:center;">${toBn(c.ct || 0)}</td><td>${esc(c.concept || '')}</td></tr>`).join('');
       return head + marksTable +
         `<div style="font-weight:700;font-size:12px;margin:8px 0 3px;">[খ] ৪টি সাময়িক পরীক্ষা ও ৪টি মধ্যবর্তী মডেল পরীক্ষার সময়সূচি</div>
         <table><thead><tr><th>পরীক্ষা</th><th>ধরন ও অখণ্ড মানবণ্টন</th><th>তারিখ ও কার্যদিবস</th><th>সিলেবাস পরিসর</th></tr></thead><tbody>${exRows}</tbody></table>
-        <div style="font-weight:700;font-size:12px;margin:8px 0 3px;">[গ] অধ্যায়ভিত্তিক বিস্তারিত লেকচার ছক (মোট ${toBn((sub.chapters || []).length)}টি অধ্যায়)</div>
-        <table><thead><tr><th>অধ্যায়</th><th>বিভাগ</th><th>টার্ম</th><th style="text-align:center;">লেকচার</th><th style="text-align:center;">CT</th><th>আলোচনা/ধারণা</th></tr></thead><tbody>${chRows}</tbody></table>
+        <div style="font-weight:700;font-size:12px;margin:8px 0 3px;">[গ] অধ্যায়/ইউনিটভিত্তিক বিস্তারিত লেকচার ছক (${toBn((sub.chapters || []).length)}টি ইউনিট • মোট ${toBn(totalLectures)} লেকচার)</div>
+        <table><thead><tr><th>অধ্যায় / ইউনিট</th><th>বিভাগ</th><th>টার্ম</th><th style="text-align:center;">লেকচার</th><th style="text-align:center;">CT</th><th>আলোচনা/ধারণা</th></tr></thead><tbody>${chRows}</tbody></table>
         <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;"><span>শ্রেণি শিক্ষক: ______________</span><span>প্রধান শিক্ষক: ${esc(state.settings.principalName || '______________')}</span></div>`;
     }
 
@@ -2535,7 +2674,7 @@
       }).join('');
       return head + marksTable +
         `<div style="font-weight:700;font-size:12px;margin:8px 0 3px;">[খ] অধ্যায় পরীক্ষা (টার্গেট ${formatBnNum(getExamTarget(sub,'chapter'))} মার্ক) ও প্রশ্ন প্রস্তুতি অগ্রগতি</div>
-        <table><thead><tr><th>অধ্যায়</th><th>টার্ম ও অবস্থান</th><th>অধ্যায় পরীক্ষার মানবণ্টন</th><th style="text-align:center;">অবস্থা</th><th>প্রধান শিক্ষকের মন্তব্য</th></tr></thead><tbody>${chRows}</tbody></table>
+        <table><thead><tr><th>অধ্যায় / ইউনিট</th><th>টার্ম ও অবস্থান</th><th>অধ্যায় পরীক্ষার মানবণ্টন</th><th style="text-align:center;">অবস্থা</th><th>প্রধান শিক্ষকের মন্তব্য</th></tr></thead><tbody>${chRows}</tbody></table>
         <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;"><span>বিষয় শিক্ষক: ______________</span><span>প্রধান শিক্ষক: ${esc(state.settings.principalName || '______________')}</span></div>`;
     }
 
@@ -2587,12 +2726,13 @@
       const cDays = sched.filter(x => x.kind === 'class' || x.kind === 'chexam' || x.kind === 'rev');
       const done = cDays.filter(x => x.log && x.log.done).length;
       const chDone = (s.chapters || []).filter(c => c.chExamDone).length;
+      const totLec = (s.chapters || []).reduce((acc, c) => acc + (Number(c.lectures) || 0), 0);
       return `<tr>
         <td style="text-align:center;">${toBn(i + 1)}</td>
         <td><b>${esc(cls?.name || s.classId)}</b></td>
         <td>${esc(s.name)} ${s.code ? `(${esc(s.code)})` : ''}</td>
         <td>${esc(s.teacher || '—')}</td>
-        <td style="text-align:center;">${toBn((s.chapters || []).length)} (${toBn(chDone)} পরীক্ষা)</td>
+        <td style="text-align:center;">${toBn((s.chapters || []).length)} (${toBn(totLec)} লেকচার / ${toBn(chDone)} পরীক্ষা)</td>
         <td style="text-align:center;">${toBn(done)}/${toBn(cDays.length)}</td>
         <td>${esc(formatMarksItemsCompact(getBaseMarksItems(s)))}</td>
       </tr>`;
@@ -2602,7 +2742,7 @@
       `<div style="font-weight:700;font-size:12px;margin:6px 0 3px;">[ক] ২০২৭ বার্ষিক পরীক্ষার কেন্দ্রীয় সময়সূচি</div>
       <table><thead><tr><th>পরীক্ষা</th><th style="text-align:center;">ধরন</th><th>তারিখ পরিসর</th><th style="text-align:center;">কার্যদিবস</th><th>সিলেবাস নির্দেশনা</th></tr></thead><tbody>${exRows}</tbody></table>
       <div style="font-weight:700;font-size:12px;margin:10px 0 3px;">[খ] সকল শ্রেণি ও সাবজেক্টের অগ্রগতি ও মানবণ্টন সারসংক্ষেপ (মোট ${toBn(state.subjects.length)}টি)</div>
-      <table><thead><tr><th style="text-align:center;">#</th><th>শ্রেণি</th><th>সাবজেক্ট</th><th>শিক্ষক</th><th style="text-align:center;">অধ্যায়</th><th style="text-align:center;">ক্লাস সম্পন্ন</th><th>মূল মানবণ্টন</th></tr></thead><tbody>${subRows}</tbody></table>
+      <table><thead><tr><th style="text-align:center;">#</th><th>শ্রেণি</th><th>সাবজেক্ট</th><th>শিক্ষক</th><th style="text-align:center;">ইউনিট ও লেকচার</th><th style="text-align:center;">ক্লাস সম্পন্ন</th><th>মূল মানবণ্টন</th></tr></thead><tbody>${subRows}</tbody></table>
       <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;"><span>প্রস্তুতকারী: ______________</span><span>প্রধান শিক্ষক: ${esc(state.settings.principalName || '______________')}</span></div>`;
   }
 
@@ -2802,11 +2942,12 @@
             const pct = lectureSlots.length ? Math.round((doneCount / lectureSlots.length) * 100) : 0;
             const fb = isClass10FullBook(s);
             const baseSecSummary = formatMarksItemsCompact(getBaseMarksItems(s));
+            const totLec = (s.chapters || []).reduce((acc, c) => acc + (Number(c.lectures) || 0), 0);
             return `<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <h3 class="font-bold text-sm text-slate-900">${esc(s.name)} ${s.code ? `<span class="text-xs font-normal text-slate-500">(${esc(s.code)})</span>` : ''} ${fb ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-900 font-semibold">প্রাক-নির্বাচনীতে পূর্ণ বই</span>' : ''}</h3>
-                  <p class="text-[11px] text-slate-500">শিক্ষক: ${esc(s.teacher || 'নির্ধারিত নয়')} • ${toBn((s.chapters || []).length)}টি অধ্যায়</p>
+                  <p class="text-[11px] text-slate-500">শিক্ষক: ${esc(s.teacher || 'নির্ধারিত নয়')} • ${toBn((s.chapters || []).length)}টি ইউনিট • মোট ${toBn(totLec)} লেকচার</p>
                 </div>
                 <button data-del-sub="${s.id}" class="text-[11px] text-red-600 font-semibold">মুছুন</button>
               </div>
@@ -2855,7 +2996,7 @@
         <button id="plan-back-sub" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold">‹ ${esc(cls.name)}</button>
         <div class="text-right">
           <div class="text-sm font-bold text-emerald-900">${esc(sub.name)} ${isClass10FullBook(sub) ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-900 font-semibold">SSC ৩-টার্ম পূর্ণ বই</span>' : ''}</div>
-          <div class="text-[11px] text-slate-500">${esc(cls.name)} • ${esc(sub.teacher || 'শিক্ষক নির্ধারিত নয়')} • ${toBn((sub.chapters || []).length)}টি অধ্যায়</div>
+          <div class="text-[11px] text-slate-500">${esc(cls.name)} • ${esc(sub.teacher || 'শিক্ষক নির্ধারিত নয়')} • ${toBn((sub.chapters || []).length)}টি ইউনিট</div>
         </div>
       </div>
       <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
@@ -2880,16 +3021,17 @@
   function renderSubSummary(body, cls, sub, sched) {
     const classDays = sched.filter(x => x.kind === 'class' || x.kind === 'chexam' || x.kind === 'rev').length;
     const chExams = sched.filter(x => x.kind === 'chexam').length;
+    const totalLectures = (sub.chapters || []).reduce((s, c) => s + (Number(c.lectures) || 0), 0);
     const fullBook = isClass10FullBook(sub);
     const chT = getExamTarget(sub, 'chapter');
     const grpCounts = {};
     (sub.chapters || []).forEach(c => {
       const g = c.groupCode || 'ক';
-      grpCounts[g] = (grpCounts[g] || 0) + 1;
+      grpCounts[g] = (grpCounts[g] || 0) + (Number(c.lectures) || 0);
     });
-    const grpSummary = Object.entries(grpCounts).map(([code, cnt]) => {
+    const grpSummary = Object.entries(grpCounts).map(([code, lecSum]) => {
       const g = (sub.groups || []).find(x => x.code === code);
-      return `${esc(code)}${g ? ' (' + esc(g.name) + ')' : ''}: ${toBn(cnt)}টি`;
+      return `${esc(code)}${g ? ' (' + esc(g.name) + ')' : ''}: ${toBn(lecSum)} লেকচার`;
     }).join(' • ');
 
     const termBlocks = [1, 2, 3, 4].map(t => {
@@ -2898,6 +3040,8 @@
       const halfChs = getModelHalfChapters(sub, t);
       const halfIds = new Set(halfChs.map(c => c.id));
       const restChs = isRevTerm4 ? [] : chs.filter(c => !halfIds.has(c.id));
+      const preLec = halfChs.reduce((s, c) => s + (Number(c.lectures) || 0), 0);
+      const postLec = restChs.reduce((s, c) => s + (Number(c.lectures) || 0), 0);
       const lec = chs.reduce((s, c) => s + (Number(c.lectures) || 0), 0);
       const ct = chs.reduce((s, c) => s + (Number(c.ct) || 0), 0);
       const tEx = state.exams.find(e => e.type === 'term' && e.num === t);
@@ -2914,20 +3058,20 @@
         </div>
         <div class="p-2 rounded-lg bg-purple-50 border border-purple-200 text-[11px] space-y-0.5">
           <div class="font-bold text-purple-900">${esc(mInfo.name)} (${isRevTerm4 ? 'সম্পূর্ণ বই রিভিশন' : getModelModeLabel(mc.mode)}) • ${mEx ? `${formatBnShort(mEx.start)}–${formatBnShort(mEx.end)} (${toBn(mEx.days)} দিন, ${formatBnNum(mdInfo.total)} মার্ক${mdInfo.isPerModel ? ' কাস্টম' : ''})` : '—'}</div>
-          <div class="text-purple-800"><strong>${isRevTerm4 ? 'সিলেবাস:' : `মডেলের আগে (${toBn(halfChs.length)}টি):`}</strong> ${isRevTerm4 ? 'সম্পূর্ণ বই (১ম–শেষ অধ্যায়) টেস্ট প্রস্তুতি রিভিশন' : (halfChs.map(c => esc(c.name)).join(', ') || 'অধ্যায় নেই')}</div>
+          <div class="text-purple-800"><strong>${isRevTerm4 ? 'সিলেবাস:' : `মডেলের আগে (${toBn(halfChs.length)}টি / ${toBn(preLec)} লেকচার):`}</strong> ${isRevTerm4 ? 'সম্পূর্ণ বই (১ম–শেষ ইউনিট) টেস্ট প্রস্তুতি রিভিশন' : (halfChs.map(c => esc(c.name)).join(', ') || 'অধ্যায় নেই')}</div>
           <div class="text-[10px] text-purple-950/90"><strong>মানবণ্টন:</strong> ${esc(formatMarksItemsLine(mdInfo.items))}</div>
         </div>
         <div class="p-2 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] space-y-0.5">
           <div class="font-bold text-indigo-900">${esc(tInfo.name)} • ${tEx ? `${formatBnShort(tEx.start)}–${formatBnShort(tEx.end)} (${toBn(tEx.days)} দিন, ${formatBnNum(getSubjectMarksTier(sub,'term').total)} মার্ক)` : '—'}</div>
-          <div class="text-indigo-800"><strong>${isRevTerm4 ? 'পরীক্ষার পরিসর:' : `মডেলের পরে বাকি (${toBn(restChs.length)}টি):`}</strong> ${isRevTerm4 ? 'সম্পূর্ণ বই ১০০% (নির্বাচনী / টেস্ট পরীক্ষা)' : (restChs.map(c => esc(c.name)).join(', ') || '—')}</div>
+          <div class="text-indigo-800"><strong>${isRevTerm4 ? 'পরীক্ষার পরিসর:' : `মডেলের পরে বাকি (${toBn(restChs.length)}টি / ${toBn(postLec)} লেকচার):`}</strong> ${isRevTerm4 ? 'সম্পূর্ণ বই ১০০% (নির্বাচনী / টেস্ট পরীক্ষা)' : (restChs.map(c => esc(c.name)).join(', ') || '—')}</div>
         </div>
-        <div class="text-[11px] font-semibold text-slate-700">${isRevTerm4 ? 'নতুন অধ্যায়: ০টি (সম্পূর্ণ বই রিভিশন রাউন্ড)' : `অধ্যায়: ${toBn(chs.length)}টি • লেকচার: ${toBn(lec)} • CT: ${toBn(ct)} • অধ্যায় পরীক্ষা (${formatBnNum(chT)} মার্ক): ${toBn(chs.length)}টি`}</div>
+        <div class="text-[11px] font-semibold text-slate-700">${isRevTerm4 ? 'নতুন অধ্যায়: ০টি (সম্পূর্ণ বই রিভিশন রাউন্ড)' : `ইউনিট: ${toBn(chs.length)}টি • মোট লেকচার: ${toBn(lec)} • CT: ${toBn(ct)} • অধ্যায় পরীক্ষা (${formatBnNum(chT)} মার্ক)`}</div>
       </div>`;
     }).join('');
 
     body.innerHTML = `
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div class="bg-white border border-slate-200 rounded-xl p-2.5 text-center"><div class="text-base font-bold text-emerald-800">${toBn((sub.chapters || []).length)}</div><div class="text-[11px] text-slate-500">মোট অধ্যায়</div></div>
+        <div class="bg-white border border-slate-200 rounded-xl p-2.5 text-center"><div class="text-base font-bold text-emerald-800">${toBn(totalLectures)}</div><div class="text-[11px] text-slate-500">নির্ধারিত মোট লেকচার</div></div>
         <div class="bg-white border border-slate-200 rounded-xl p-2.5 text-center"><div class="text-base font-bold text-emerald-800">${toBn(classDays)}</div><div class="text-[11px] text-slate-500">কার্যকর ক্লাস দিন</div></div>
         <div class="bg-white border border-slate-200 rounded-xl p-2.5 text-center"><div class="text-base font-bold text-indigo-800">${toBn(state.settings.termDays * 4)}+${toBn(state.settings.modelDays * 4)}</div><div class="text-[11px] text-slate-500">টার্ম+মডেল দিন</div></div>
         <div class="bg-white border border-slate-200 rounded-xl p-2.5 text-center"><div class="text-base font-bold text-amber-700">${toBn(chExams)}</div><div class="text-[11px] text-slate-500">অধ্যায় পরীক্ষা (${formatBnNum(chT)})</div></div>
@@ -2948,7 +3092,7 @@
         </div>
         ${buildMarksCardsHTML(sub)}
         <div class="bw-sheet overflow-x-auto pt-1">${buildExactMarksTableHTML(getBaseMarksItems(sub), 'স্ক্রিনশট/মূল কাঠামো অনুযায়ী মানবণ্টন ছক', `${sub.name}`, getExamTarget(sub,'term'))}</div>
-        ${grpSummary ? `<div class="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg"><strong>বিভাগভিত্তিক সংখ্যা:</strong> ${grpSummary}</div>` : ''}
+        ${grpSummary ? `<div class="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg"><strong>বিভাগভিত্তিক লেকচার:</strong> ${grpSummary}</div>` : ''}
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${termBlocks}</div>`;
@@ -3068,6 +3212,7 @@
     const groups = sub.groups || [];
     const fullBook = isClass10FullBook(sub);
     const chT = getExamTarget(sub, 'chapter');
+    const totalLec = (sub.chapters || []).reduce((s, c) => s + (Number(c.lectures) || 0), 0);
 
     body.innerHTML = `
       <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 space-y-2">
@@ -3083,15 +3228,16 @@
 
       <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2 shadow-sm">
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <h3 class="font-bold text-sm text-emerald-900">বিভাগভিত্তিক কাঠামো (ক/খ/গ/ঘ)</h3>
+          <h3 class="font-bold text-sm text-emerald-900">বিভাগভিত্তিক কাঠামো (ক/খ/গ/ঘ/ঙ)</h3>
           <button id="add-group-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold">+ বিভাগ</button>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           ${groups.map(g => {
-            const cnt = (sub.chapters || []).filter(c => c.groupCode === g.code).length;
+            const gChs = (sub.chapters || []).filter(c => c.groupCode === g.code);
+            const gLec = gChs.reduce((s, c) => s + (Number(c.lectures) || 0), 0);
             return `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-start justify-between gap-2">
               <div>
-                <strong>${esc(g.code)} বিভাগ — ${esc(g.name)}</strong> <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold">${toBn(cnt)}টি</span>
+                <strong>${esc(g.code)} বিভাগ — ${esc(g.name)}</strong> <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold">${toBn(gChs.length)}টি • ${toBn(gLec)} লেকচার</span>
                 <p class="text-[11px] text-slate-600 mt-0.5">${esc(g.desc || '')}</p>
               </div>
             </div>`;
@@ -3101,7 +3247,7 @@
 
       <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2 shadow-sm">
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <h3 class="font-bold text-sm text-emerald-900">অধ্যায় তালিকা (${toBn((sub.chapters || []).length)}টি)</h3>
+          <h3 class="font-bold text-sm text-emerald-900">অধ্যায়/ইউনিট তালিকা (${toBn((sub.chapters || []).length)}টি • মোট ${toBn(totalLec)} লেকচার)</h3>
           <button id="add-ch-btn" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-xs font-semibold">+ অধ্যায় যোগ</button>
         </div>
         <div class="space-y-2">
@@ -3109,12 +3255,17 @@
             <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="font-bold text-xs text-slate-900">${toBn(c.num || idx + 1)}. ${esc(c.name)} ${c.hard ? '<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-[10px]">কঠিন/বড়</span>' : ''}</span>
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
                   <select data-ch-grp="${idx}" class="text-[11px] px-1.5 py-0.5 rounded border border-slate-300 bg-white">
                     ${(groups.length ? groups : [{ code:'ক', name:'মূল' }]).map(g => `<option value="${esc(g.code)}" ${c.groupCode === g.code ? 'selected' : ''}>${esc(g.code)} বিভাগ</option>`).join('')}
                   </select>
                   <select data-ch-term="${idx}" class="text-[11px] px-1.5 py-0.5 rounded border border-slate-300 bg-white">
                     ${[1,2,3,4].map(t => `<option value="${t}" ${Number(c.term) === t ? 'selected' : ''}>${fullBook && t === 4 ? 'রিভিশন (টার্ম-৪)' : `টার্ম-${toBn(t)}`}</option>`).join('')}
+                  </select>
+                  <select data-ch-phase="${idx}" class="text-[11px] px-1.5 py-0.5 rounded border border-slate-300 bg-white">
+                    <option value="" ${!c.phase ? 'selected' : ''}>অটো ফেজ</option>
+                    <option value="pre" ${c.phase === 'pre' ? 'selected' : ''}>মডেলের আগে</option>
+                    <option value="post" ${c.phase === 'post' ? 'selected' : ''}>মডেলের পরে</option>
                   </select>
                   <button data-ch-del="${idx}" class="text-[11px] text-red-600 font-semibold">মুছুন</button>
                 </div>
@@ -3138,6 +3289,7 @@
       renderSubChapters(body, cls, sub);
     };
     document.getElementById('auto-bal-3').onclick = () => {
+      if (!confirm('সকল ইউনিটকে ৩ টার্মে নতুন করে সমভাবে বণ্টন করলে কাস্টম আগে/পরে (pre/post) ফেজ রিসেট হবে। এগিয়ে যাবেন?')) return;
       sub.fullBookBeforeTerm3 = true;
       if (sub.modelConfigs?.[3]) sub.modelConfigs[3].mode = 'full-term';
       distributeChaptersBalanced(sub.chapters || [], 3);
@@ -3146,6 +3298,7 @@
       renderSubChapters(body, cls, sub);
     };
     document.getElementById('auto-bal-4').onclick = () => {
+      if (!confirm('সকল ইউনিটকে ৪ টার্মে নতুন করে সমভাবে বণ্টন করলে কাস্টম আগে/পরে (pre/post) ফেজ রিসেট হবে। এগিয়ে যাবেন?')) return;
       sub.fullBookBeforeTerm3 = false;
       distributeChaptersBalanced(sub.chapters || [], 4);
       saveState();
@@ -3153,7 +3306,7 @@
       renderSubChapters(body, cls, sub);
     };
     document.getElementById('add-group-btn').onclick = () => {
-      const code = prompt('বিভাগের সংকেত (যেমন: ক, খ, গ, ঘ):', 'ক');
+      const code = prompt('বিভাগের সংকেত (যেমন: ক, খ, গ, ঘ, ঙ):', 'ক');
       if (!code) return;
       const name = prompt('বিভাগের নাম (যেমন: গদ্য / কবিতা / Grammar / Writing):', '');
       if (!name) return;
@@ -3163,15 +3316,16 @@
       saveState(); renderSubChapters(body, cls, sub);
     };
     document.getElementById('add-ch-btn').onclick = () => {
-      const name = prompt('অধ্যায়ের নাম:');
+      const name = prompt('অধ্যায় / ইউনিটের নাম:');
       if (!name) return;
       sub.chapters = sub.chapters || [];
-      sub.chapters.push({ id: uid('ch'), num: sub.chapters.length + 1, name: name.trim(), groupCode: (sub.groups?.[0]?.code || 'ক'), term: 1, hard: false, lectures: 4, ct: 1, concept: '', chExamDone: false });
+      sub.chapters.push({ id: uid('ch'), num: sub.chapters.length + 1, name: name.trim(), groupCode: (sub.groups?.[0]?.code || 'ক'), term: 1, phase: '', hard: false, lectures: 4, ct: 1, concept: '', chExamDone: false });
       saveState(); renderSubChapters(body, cls, sub);
     };
     body.querySelectorAll('select[data-ch-grp]').forEach(el => el.onchange = () => { sub.chapters[Number(el.dataset.chGrp)].groupCode = el.value; saveState(); });
     body.querySelectorAll('select[data-ch-term]').forEach(el => el.onchange = () => { sub.chapters[Number(el.dataset.chTerm)].term = Number(el.value); saveState(); });
-    body.querySelectorAll('input[data-ch-lec]').forEach(el => el.onchange = () => { sub.chapters[Number(el.dataset.chLec)].lectures = clampInt(el.value, 1, 50, 4); saveState(); });
+    body.querySelectorAll('select[data-ch-phase]').forEach(el => el.onchange = () => { sub.chapters[Number(el.dataset.chPhase)].phase = el.value; saveState(); });
+    body.querySelectorAll('input[data-ch-lec]').forEach(el => el.onchange = () => { sub.chapters[Number(el.dataset.chLec)].lectures = clampInt(el.value, 1, 50, 4); saveState(); renderSubChapters(body, cls, sub); });
     body.querySelectorAll('input[data-ch-ct]').forEach(el => el.onchange = () => { sub.chapters[Number(el.dataset.chCt)].ct = clampInt(el.value, 0, 10, 1); saveState(); });
     body.querySelectorAll('input[data-ch-hard]').forEach(el => el.onchange = () => { sub.chapters[Number(el.dataset.chHard)].hard = el.checked; saveState(); renderSubChapters(body, cls, sub); });
     body.querySelectorAll('input[data-ch-exam]').forEach(el => el.onchange = () => { sub.chapters[Number(el.dataset.chExam)].chExamDone = el.checked; saveState(); });
@@ -3190,7 +3344,7 @@
     ).join('');
   }
 
-  // মোবাইল-বান্ধব কার্ডভিত্তিক সর্বজনীন মানবণ্টন এডিটর (কোনো লেখা ডানদিকে কেটে যাবে না!)
+  // মোবাইল-বান্ধব কার্ডভিত্তিক সর্বজনীন মানবণ্টন এডিটর
   function renderSubExams(body, cls, sub) {
     syncSubjectBreakdown(sub);
     sub.examMarks = (sub.examMarks && typeof sub.examMarks === 'object') ? sub.examMarks : {};
@@ -3212,14 +3366,12 @@
     ];
 
     body.innerHTML = `
-      <!-- Universal Intact-Unit Marks Editor -->
       <div class="bg-white rounded-2xl border-2 border-emerald-600 p-3.5 shadow-sm space-y-3">
         <div>
           <h3 class="text-sm font-bold text-emerald-900">সর্বজনীন অখণ্ড একক-মান মানবণ্টন এডিটর (নার্সারি–দশম)</h3>
-          <p class="text-[11px] text-slate-600 mt-0.5">কোনো আইটেমের আসল একক মান (যেমন রচনা ২০, অনুচ্ছেদ ১০, গ্রামার ০.৫, MCQ ১) কখনোই ভেঙে ছোট করা হবে না—লক্ষ্য নম্বরে শুধু প্রশ্নসংখ্যা বা আইটেম বাছাই হবে।</p>
+          <p class="text-[11px] text-slate-600 mt-0.5">কোনো আইটেমের আসল একক মান (যেমন রচনা ২০, গল্প/ডায়ালগ ১৫, অনুচ্ছেদ ১০, গ্রামার ১, MCQ ১) কখনোই ভেঙে ছোট করা হবে না—লক্ষ্য নম্বরে শুধু প্রশ্নসংখ্যা বা আইটেম বাছাই হবে।</p>
         </div>
 
-        <!-- Exam Target Controls -->
         <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2 text-xs">
           <div class="font-bold text-emerald-950">এই সাবজেক্টের পরীক্ষার লক্ষ্য পূর্ণমান (যেকোনো সেক্টরের জন্য):</div>
           <div class="grid grid-cols-3 gap-2">
@@ -3241,7 +3393,6 @@
           </div>
         </div>
 
-        <!-- 13 Templates Dropdown -->
         <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
           <span class="font-bold text-slate-800 whitespace-nowrap">১৩টি টেমপ্লেট:</span>
           <select id="marks-tpl-sel" class="flex-1 px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs min-w-0">
@@ -3250,7 +3401,6 @@
           <button id="apply-marks-tpl" class="px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold whitespace-nowrap">প্রয়োগ করুন</button>
         </div>
 
-        <!-- Mobile-Friendly Card List Editor -->
         <div class="space-y-2">
           <div class="flex items-center justify-between flex-wrap gap-2">
             <span class="text-xs font-bold text-slate-800">মূল মানবণ্টন আইটেম (${toBn(baseItems.length)}টি) — মোট: <span class="text-emerald-800">${formatBnNum(baseTotal)} নম্বর</span></span>
@@ -3290,7 +3440,7 @@
                     </select>
                   </label>
                   <label class="text-[10.5px] font-semibold text-slate-600">বিকল্প / নির্দেশনা (ঐচ্ছিক)
-                    <input value="${esc(it.choiceRule || '')}" data-bmi-choice="${idx}" placeholder="যেমন: ২টি থেকে ১টি / সব কয়টি" class="mt-0.5 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-normal text-slate-900">
+                    <input value="${esc(it.choiceRule || '')}" data-bmi-choice="${idx}" placeholder="যেমন: ৮টি থেকে ৫টি / সব কয়টি" class="mt-0.5 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-normal text-slate-900">
                   </label>
                 </div>
 
@@ -3320,7 +3470,7 @@
                       মৌখিক আইটেম (কেজি/নার্সারি ছাড়া সাধারণ মডেলে স্বয়ংক্রিয়ভাবে বাদ থাকবে)
                     </label>
                     <label class="block font-semibold text-slate-700">অধ্যায় ম্যাচিং কীওয়ার্ড (কমা দিয়ে)
-                      <input value="${esc((it.chapterKeywords || []).join(', '))}" data-bmi-kws="${idx}" placeholder="যেমন: অনুচ্ছেদ, paragraph" class="mt-0.5 px-2 py-1 rounded border border-slate-300 bg-white font-normal text-slate-900">
+                      <input value="${esc((it.chapterKeywords || []).join(', '))}" data-bmi-kws="${idx}" placeholder="যেমন: story, dialogue, অনুচ্ছেদ" class="mt-0.5 px-2 py-1 rounded border border-slate-300 bg-white font-normal text-slate-900">
                     </label>
                   </div>
                 </details>
@@ -3329,7 +3479,6 @@
           </div>
         </div>
 
-        <!-- 3-Tier Live Preview -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           ${tierConfigs.map(tc => {
             const tInfo = getSubjectMarksItemsTier(sub, tc.key);
@@ -3351,7 +3500,6 @@
         </div>
       </div>
 
-      <!-- Exam Schedule Controls -->
       <div class="bg-white rounded-2xl border border-emerald-300 p-3.5 shadow-sm space-y-2">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <div class="text-xs text-slate-800">
@@ -3400,7 +3548,7 @@
                 <label>পর্যন্ত: <input type="number" min="1" value="${mc.chTo || 1}" data-mc-to="${i}" class="w-12 px-1 py-0.5 border border-slate-300 rounded text-center"></label>
               </div>` : ''}
             <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] space-y-1">
-              <div class="text-purple-900"><strong>মডেল-${toBn(m.num)} সিলেবাস (${toBn(halfChs.length)}টি অধ্যায়):</strong> ${isRev4 ? 'সম্পূর্ণ বই (সকল অধ্যায়)' : (halfChs.map(c => esc(c.name)).join(', ') || 'অধ্যায় যুক্ত নেই')}</div>
+              <div class="text-purple-900"><strong>মডেল-${toBn(m.num)} সিলেবাস (${toBn(halfChs.length)}টি ইউনিট):</strong> ${isRev4 ? 'সম্পূর্ণ বই (সকল ইউনিট)' : (halfChs.map(c => esc(c.name)).join(', ') || 'অধ্যায় যুক্ত নেই')}</div>
               ${!isRev4 && mode === 'first-half' ? `<div class="text-slate-600"><strong>মডেলের পরে বাকি (${toBn(restChs.length)}টি):</strong> ${restChs.map(c => esc(c.name)).join(', ') || '—'}</div>` : ''}
             </div>
             <div class="p-2 rounded-lg bg-purple-50/70 border border-purple-200 text-[10.5px] space-y-1.5">
@@ -3423,12 +3571,11 @@
           return `<div class="bg-white rounded-xl border border-indigo-200 p-3 space-y-1">
             <div class="flex items-center justify-between"><strong class="text-xs text-indigo-900">${esc(tInfo.name)}</strong><span class="text-[11px] bg-indigo-100 text-indigo-900 px-2 py-0.5 rounded font-bold">${formatBnNum(getSubjectMarksTier(sub,'term').total)} মার্ক</span></div>
             <div class="text-[11px] text-slate-600">শুরু: ${formatBnDate(t.start, true)} | শেষ: ${formatBnDate(t.end, true)} (${toBn(t.days)} কার্যদিবস)</div>
-            <div class="text-[11px] text-indigo-800">অন্তর্ভুক্ত অধ্যায়: ${toBn(chCount)}টি ${tInfo.isFullBook ? '(সম্পূর্ণ বই)' : ''}</div>
+            <div class="text-[11px] text-indigo-800">অন্তর্ভুক্ত ইউনিট: ${toBn(chCount)}টি ${tInfo.isFullBook ? '(সম্পূর্ণ বই)' : ''}</div>
           </div>`;
         }).join('')}
       </div>`;
 
-    // Target controls
     const updateTarget = () => {
       sub.examTargets = sub.examTargets || {};
       sub.examTargets.chapter = clampInt(document.getElementById('ex-tgt-ch').value, 5, 100, 20);
@@ -3444,7 +3591,6 @@
       saveState(); toast(`লক্ষ্য পূর্ণমান: অধ্যায় ${toBn(cT)} / মডেল ${toBn(mT)} সেট হয়েছে ✓`); renderSubExams(body, cls, sub);
     });
 
-    // Apply 13-template presets
     document.getElementById('apply-marks-tpl').onclick = () => {
       const tplId = document.getElementById('marks-tpl-sel').value;
       const tpl = getMarksTemplates().find(x => x.id === tplId);
@@ -3461,7 +3607,6 @@
       renderSubExams(body, cls, sub);
     };
 
-    // Card editor add/edit/delete
     document.getElementById('add-base-mi').onclick = () => {
       sub.marksItems = getBaseMarksItems(sub);
       const lastSec = sub.marksItems[sub.marksItems.length - 1]?.section || 'নির্মিতি অংশ';
@@ -3591,7 +3736,6 @@
         <div id="bw-preview-box" class="border-2 border-black p-3 bg-white overflow-x-auto max-h-[60vh] overflow-y-auto bw-sheet"></div>
       </div>`;
 
-    const tpl = state.ui.printTemplate;
     const curHTML = () => buildSubjectReportHTML(cls, sub, sched, state.ui.printTemplate);
 
     const preview = document.getElementById('bw-preview-box');
@@ -3625,6 +3769,7 @@
     const chInfo = getSubjectMarksItemsTier(sub, 'chapter');
     const mdInfo = getSubjectMarksItemsTier(sub, 'model');
     const tmInfo = getSubjectMarksItemsTier(sub, 'term');
+    const totalLectures = (sub.chapters || []).reduce((s, c) => s + (Number(c.lectures) || 0), 0);
 
     const formatItemsText = (items) => {
       const groups = groupItemsBySection(items);
@@ -3647,7 +3792,7 @@
       `ঠিকানা           : ${state.settings.address}`,
       `শ্রেণি ও বিষয়   : ${cls.name} — ${sub.name}${fullBook ? ' [SSC ৩-টার্মে সম্পূর্ণ বই]' : ''}`,
       `শিক্ষাবর্ষ       : ${toBn(state.settings.year)}`,
-      `মোট অধ্যায়      : ${toBn((sub.chapters || []).length)} টি`,
+      `মোট ইউনিট/লেকচার: ${toBn((sub.chapters || []).length)} টি ইউনিট (${toBn(totalLectures)} লেকচার)`,
       `কার্যদিবস        : ${formatBnDate(state.settings.startDate)} হতে ${formatBnDate(state.settings.endDate)} (শুধু শুক্রবার বন্ধ)`,
       '',
       `[ক-১] মূল / সেমিস্টার মানবণ্টন (মোট ${formatBnNum(tmInfo.total)} নম্বর)`,
@@ -3669,13 +3814,13 @@
         return `- ${info.name}: ${formatBnDate(e.start)}–${formatBnDate(e.end)} | ${toBn(e.days)} দিন | মোট ${formatBnNum(tmInfo.total)} নম্বর`;
       }),
       '',
-      '[গ] অধ্যায়ভিত্তিক বিস্তারিত লেকচার ছক',
-      ...(sub.chapters || []).map((c, i) => `${toBn(c.num || i + 1)}. ${c.name} | বিভাগ: ${c.groupCode || '—'} | টার্ম-${toBn(c.term)} | লেকচার: ${toBn(c.lectures || 0)} | CT: ${toBn(c.ct || 0)}`)
+      '[গ] অধ্যায়/ইউনিটভিত্তিক বিস্তারিত লেকচার ছক',
+      ...(sub.chapters || []).map((c, i) => `${toBn(c.num || i + 1)}. ${c.name} | বিভাগ: ${c.groupCode || '—'} | টার্ম-${toBn(c.term)}${c.phase === 'pre' ? ' (মডেলের আগে)' : (c.phase === 'post' ? ' (মডেলের পরে)' : '')} | লেকচার: ${toBn(c.lectures || 0)} | CT: ${toBn(c.ct || 0)}`)
     ];
     navigator.clipboard?.writeText(lines.join('\n')).then(() => toast('অফিসিয়াল ফর্ম টেক্সট কপি হয়েছে ✓')).catch(() => toast('কপি করতে পারেননি, PDF ডাউনলোড বা প্রিন্ট ব্যবহার করুন।', 'warn'));
   }
-// === [END OF PART 2 / 3 — এখানে পার্ট ৩ পেস্ট করুন] ===
-    // === [PART 3 / 3 — এখানে পার্ট ২-এর ঠিক নিচে পেস্ট করুন] ===
+// === [END OF PART 3 / 4 — এখানে পার্ট ৪ পেস্ট করুন] ===
+    // === [PART 4 / 4 — এখানে পার্ট ৩-এর ঠিক নিচে পেস্ট করুন] ===
 
   // ==================== 3. ROUTINE BUILDER ====================
   function buildRoutineSingleHTML(cid) {
@@ -4164,6 +4309,7 @@
       const cDays = sched.filter(x => x.kind === 'class' || x.kind === 'chexam' || x.kind === 'rev');
       const done = cDays.filter(x => x.log && x.log.done).length;
       const chDone = (s.chapters || []).filter(c => c.chExamDone).length;
+      const totLec = (s.chapters || []).reduce((acc, c) => acc + (Number(c.lectures) || 0), 0);
       const chInfo = getSubjectMarksItemsTier(s, 'chapter');
       const mdInfo = getModelMarksItems(s, 1);
       const tmInfo = getSubjectMarksItemsTier(s, 'term');
@@ -4171,7 +4317,7 @@
       return `<tr>
         <td style="text-align:center;">${toBn(i + 1)}</td>
         <td><b>${esc(cls?.name || '')}</b><br>${esc(s.name)}</td>
-        <td>${esc(s.teacher || '—')}<br><span class="bw-sub-note">ক্লাস: ${toBn(done)}/${toBn(cDays.length)} | পরীক্ষা: ${toBn(chDone)}/${toBn((s.chapters || []).length)}</span></td>
+        <td>${esc(s.teacher || '—')}<br><span class="bw-sub-note">লেকচার: ${toBn(totLec)} | ক্লাস: ${toBn(done)}/${toBn(cDays.length)} | পরীক্ষা: ${toBn(chDone)}/${toBn((s.chapters || []).length)}</span></td>
         <td>${esc(formatMarksItemsCompact(chInfo.items))}</td>
         <td>${esc(formatMarksItemsLine(mdInfo.items))}${m1Half ? `<br><span class="bw-sub-note">মডেল-১ সিলেবাস: ${esc(m1Half)}</span>` : ''}</td>
         <td>${esc(formatMarksItemsCompact(tmInfo.items))}</td>
@@ -4181,7 +4327,7 @@
       `প্রধান শিক্ষকের প্রশ্ন প্রস্তুতি ও মানবণ্টন হাব (${toBn(state.settings.year)})`,
       `মোট সাবজেক্ট: ${toBn(state.subjects.length)}টি | সকল নম্বর অখণ্ড একক-মানে সংরক্ষিত`
     ) +
-    `<table><thead><tr><th style="width:5%;text-align:center;">#</th><th style="width:16%;">শ্রেণি ও বিষয়</th><th style="width:15%;">শিক্ষক ও অগ্রগতি</th><th style="width:18%;">অধ্যায় পরীক্ষা</th><th style="width:28%;">মডেল-১ মানবণ্টন ও সিলেবাস</th><th style="width:18%;">মূল / সেমিস্টার</th></tr></thead><tbody>${rows}</tbody></table>
+    `<table><thead><tr><th style="width:5%;text-align:center;">#</th><th style="width:16%;">শ্রেণি ও বিষয়</th><th style="width:16%;">শিক্ষক ও অগ্রগতি</th><th style="width:17%;">অধ্যায় পরীক্ষা</th><th style="width:28%;">মডেল-১ মানবণ্টন ও সিলেবাস</th><th style="width:18%;">মূল / সেমিস্টার</th></tr></thead><tbody>${rows}</tbody></table>
     <div style="display:flex;justify-content:space-between;margin-top:26px;font-size:11px;"><span>পরীক্ষা নিয়ন্ত্রক: ______________</span><span>প্রধান শিক্ষক: ${esc(state.settings.principalName || '______________')}</span></div>`;
   }
 
@@ -4192,6 +4338,7 @@
       const cDays = sched.filter(x => x.kind === 'class' || x.kind === 'chexam' || x.kind === 'rev');
       const done = cDays.filter(x => x.log && x.log.done).length;
       const chDone = (s.chapters || []).filter(c => c.chExamDone).length;
+      const totLec = (s.chapters || []).reduce((acc, c) => acc + (Number(c.lectures) || 0), 0);
       const notes = Object.entries(s.logs || {}).filter(([, v]) => v && v.note).slice(-3).map(([d, v]) => `${formatBnShort(d)}: ${v.note}`).join(' | ');
       const m1Half = getModelHalfChapters(s, 1).map(c => c.name).join(', ');
       const fullBook = isClass10FullBook(s);
@@ -4203,7 +4350,7 @@
           <div class="font-bold text-sm text-emerald-900">${esc(cls?.name || '')} — ${esc(s.name)} ${fullBook ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-900 font-semibold">SSC ৩-টার্ম</span>' : ''}</div>
           <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">${toBn(done)}/${toBn(cDays.length)} দিন সম্পন্ন</span>
         </div>
-        <div class="text-xs text-slate-600">শিক্ষক: ${esc(s.teacher || 'নির্ধারিত নয়')} • মোট অধ্যায়: <strong>${toBn((s.chapters || []).length)}</strong> • অধ্যায় পরীক্ষা সম্পন্ন: <strong>${toBn(chDone)}</strong></div>
+        <div class="text-xs text-slate-600">শিক্ষক: ${esc(s.teacher || 'নির্ধারিত নয়')} • ইউনিট: <strong>${toBn((s.chapters || []).length)}</strong> (${toBn(totLec)} লেকচার) • অধ্যায় পরীক্ষা সম্পন্ন: <strong>${toBn(chDone)}</strong></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10px]">
           <div class="p-1.5 rounded bg-amber-50 border border-amber-200"><strong>অধ্যায় (${formatBnNum(chInfo.total)}):</strong> ${esc(formatMarksItemsCompact(chInfo.items))}</div>
           <div class="p-1.5 rounded bg-purple-50 border border-purple-200"><strong>মডেল-১ (${formatBnNum(mdInfo.total)}${mdInfo.isPerModel ? ' কাস্টম' : ''}):</strong> ${esc(formatMarksItemsCompact(mdInfo.items))}</div>
@@ -4243,7 +4390,7 @@
     document.getElementById('qp-print-btn').onclick = () => printHTML(buildQPrepReportHTML(), 'landscape');
   }
 
-  // ==================== 7. SCREENSHOT AI (Universal v7 unitMarks/count/mode Extractor) ====================
+  // ==================== 7. SCREENSHOT AI (v8 unitMarks/count/mode Extractor) ====================
   function renderAITab(main) {
     const mode = state.ui.aiMode || 'image';
     const scanMode = state.ui.aiScanMode || 'per-image';
@@ -4258,7 +4405,7 @@
     main.innerHTML = `
       <div class="bg-gradient-to-br from-emerald-800 to-indigo-900 text-white rounded-2xl p-4 shadow-sm space-y-1">
         <h2 class="text-base font-bold">স্ক্রিনশট AI (অখণ্ড একক-মান মানবণ্টন + সব অধ্যায় স্ক্যান) ও অফলাইন পার্সার</h2>
-        <p class="text-xs text-emerald-100">নার্সারি, প্রাথমিক, ইংরেজি ১ম/২য়, বাংলা ২য় বা মাধ্যমিক — যেকোনো মানবণ্টন ছকের প্রতিটি অংশ, একক মান (যেমন ০.৫, ১, ২, ১০, ২০) ও প্রশ্নসংখ্যা আলাদাভাবে স্ক্যান করে সাজিয়ে দেয়।</p>
+        <p class="text-xs text-emerald-100">নার্সারি, প্রাথমিক, ইংরেজি ১ম/২য়, বাংলা ২য় বা মাধ্যমিক — যেকোনো মানবণ্টন ছকের প্রতিটি অংশ, একক মান (যেমন ০.৫, ১, ২, ১০, ১৫, ২০) ও প্রশ্নসংখ্যা আলাদাভাবে স্ক্যান করে সাজিয়ে দেয়।</p>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
@@ -4299,7 +4446,7 @@
             </select>
           </label>
           <label class="text-xs font-semibold">সাবজেক্টের নাম
-            <input id="ai-sub-name" value="${esc(aiTargetSubjectName)}" placeholder="যেমন: ইংরেজি ২য় পত্র / বাংলা ২য় পত্র" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-normal">
+            <input id="ai-sub-name" value="${esc(aiTargetSubjectName)}" placeholder="যেমন: ইংরেজি ১ম পত্র / বাংলা ২য় পত্র" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-normal">
           </label>
         </div>
         ${aiTargetClassId === 'c10' ? `<div class="text-[11px] text-indigo-900 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-lg">★ দশম শ্রেণি নির্বাচিত: সব অধ্যায় স্বয়ংক্রিয়ভাবে <strong>প্রাক-নির্বাচনীর আগেই (টার্ম ১, ২ ও ৩)</strong> ভাগ হবে এবং টার্ম-৪ হবে সম্পূর্ণ বই রিভিশন ও টেস্ট পরীক্ষা।</div>` : ''}
@@ -4342,14 +4489,11 @@
         ` : `
           <div class="space-y-2.5">
             <textarea id="ai-raw-text" rows="9" placeholder="এখানে সূচিপত্র বা অধ্যায়ের তালিকা পেস্ট করুন:
-গদ্য:
-১. প্রত্যুপকার
-২. সুভা
-...
-কবিতা:
-১. বঙ্গবাণী
-২. কপোতাক্ষ নদ
-সৃজনশীল ৫০, সংক্ষিপ্ত ২০, বহুনির্বাচনি ৩০" class="w-full p-3 rounded-xl border border-slate-300 text-xs"></textarea>
+Part A - Grammar:
+1. Gap filling with clues
+2. Substitution table
+Part B - Writing:
+1. Writing paragraph" class="w-full p-3 rounded-xl border border-slate-300 text-xs"></textarea>
             <button id="ai-parse-txt-btn" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-bold text-sm">টেক্সট বিশ্লেষণ করে প্ল্যান তৈরি করুন (অফলাইন)</button>
           </div>
         `}
@@ -4514,7 +4658,7 @@
                 <input value="${esc(it.name)}" data-dr-mi-name="${idx}" placeholder="বিবরণ (শুধু নাম)" class="px-2 py-1 border border-slate-300 rounded">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   <select data-dr-mi-mode="${idx}" class="px-2 py-1 border border-slate-300 rounded">${MARKS_MODES.map(md => `<option value="${md.value}" ${it.mode === md.value ? 'selected' : ''}>${esc(md.label)}</option>`).join('')}</select>
-                  <input value="${esc(it.choiceRule || '')}" data-dr-mi-choice="${idx}" placeholder="বিকল্প (যেমন: ২টি থেকে ১টি)" class="px-2 py-1 border border-slate-300 rounded">
+                  <input value="${esc(it.choiceRule || '')}" data-dr-mi-choice="${idx}" placeholder="বিকল্প (যেমন: ৮টি থেকে ৫টি)" class="px-2 py-1 border border-slate-300 rounded">
                 </div>
                 <div class="grid ${it.mode === 'per_question' ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5">
                   <label class="text-[10px]">একক মান<input type="number" step="0.5" min="0.5" max="200" value="${it.unitMarks}" data-dr-mi-unit="${idx}" class="mt-0.5 px-1.5 py-1 border border-slate-300 rounded text-center font-bold"></label>
@@ -4645,8 +4789,8 @@
     document.getElementById('draft-add-one').onclick = () => {
       const nm = prompt('বাদ পড়া অধ্যায়ের নাম:');
       if (!nm) return;
-      const g = prompt('বিভাগ সংকেত (যেমন: ক, খ, গ, ঘ):', aiDraft.groups?.[0]?.code || 'ক') || 'ক';
-      aiDraft.chapters.push({ num: aiDraft.chapters.length + 1, name: nm.trim(), groupCode: g.trim(), term: 1, hard: false, lectures: 3, ct: 1, concept: '' });
+      const g = prompt('বিভাগ সংকেত (যেমন: ক, খ, গ, ঘ, ঙ):', aiDraft.groups?.[0]?.code || 'ক') || 'ক';
+      aiDraft.chapters.push({ num: aiDraft.chapters.length + 1, name: nm.trim(), groupCode: g.trim(), term: 1, phase: '', hard: false, lectures: 3, ct: 1, concept: '' });
       distributeChaptersBalanced(aiDraft.chapters, aiTargetClassId === 'c10' ? 3 : 4);
       renderAITab(main);
     };
@@ -4683,6 +4827,7 @@
       const cleanedChapters = (aiDraft.chapters || []).map((c, i) => ({
         id: uid('ch'), num: i + 1, name: c.name, groupCode: c.groupCode || 'ক',
         term: clampInt(c.term, 1, isC10 ? 3 : 4, (i % (isC10 ? 3 : 4)) + 1),
+        phase: c.phase || '',
         hard: Boolean(c.hard),
         lectures: clampInt(c.lectures, 1, 50, 3), ct: clampInt(c.ct, 0, 10, 1),
         concept: c.concept || '', chExamDone: false
@@ -5066,6 +5211,7 @@
             groupCode: gObj.code,
             sectionName: gObj.name,
             term: clampInt(c.term, 1, 4, 1),
+            phase: '',
             hard: Boolean(c.hard),
             lectures: clampInt(c.lectures, 1, 50, 3),
             ct: clampInt(c.ct, 0, 10, 1),
@@ -5101,18 +5247,18 @@ Inspect ONLY attached image #${imgNo} of ${totalImgs} for Class: "${clsName}", S
 
 CRITICAL RULES:
 1. If this image is a Marks Distribution (মানবণ্টন) page, set "pageType": "marks" and extract EVERY SINGLE ROW/SUB-ITEM into "marksItems" using these exact fields:
-   - "section": parent heading without trailing colon or subtotal (e.g. "বহুনির্বাচনি অংশ", "নির্মিতি অংশ", "Grammar", "Composition", "Reading Test", "Writing Test", "লিখিত অংশ", "মৌখিক অংশ").
+   - "section": parent heading without trailing colon or subtotal (e.g. "Part A - Reading", "Part B - Writing", "Part A - Grammar", "বহুনির্বাচনি অংশ", "নির্মিতি অংশ", "লিখিত অংশ", "মৌখিক অংশ").
    - "name": concise topic title ONLY! Do NOT copy boilerplate sentences like "৩০টি প্রশ্ন থাকবে। প্রতি প্রশ্নের নম্বর ১। সব কয়টি প্রশ্নের উত্তর দিতে হবে।" into "name"!
-   - "mode": "per_question" when the item consists of multiple scored questions (e.g. 30 MCQ × 1, 10 grammar blanks × 0.5, 5 CQ × 10, 5 short × 2), OR "atomic" for single indivisible writing/oral/drawing/practical tasks (e.g. Paragraph 10, Essay/রচনা 20, CV 8, Narration 5, Punctuation 5, Rhyme oral 10, Drawing 15).
-   - "unitMarks": exact per-question mark (e.g. 0.5, 1, 2, 10) for per_question items, or the full indivisible mark for atomic items.
-   - "count": integer number of required questions (e.g. 30, 10, 7, 5, or 1 for atomic).
+   - "mode": "per_question" when the item consists of multiple scored questions (e.g. 1×7=7 MCQ, 2×5=10 short, 1×10=10 grammar, 10×0.5=5 grammar if printed as 0.5, 5×10=50 CQ), OR "atomic" for single indivisible writing/oral/drawing/practical tasks (e.g. Summary 10, Completing story 15, Dialogue 15, Paragraph 10, Short composition 20, রচনা 20, Rhyme oral 10, Drawing 15).
+   - "unitMarks": exact per-question mark printed in the image (e.g. 0.5, 1, 2, 10) for per_question items, or full indivisible mark for atomic items.
+   - "count": exact integer number of required questions (e.g. 30, 10, 8, 7, 5, or 1 for atomic).
    - "step": 2 for 0.5-mark items (so totals stay whole numbers), otherwise 1.
-   - "choiceRule": short choice text ONLY (e.g. "২টি থেকে ১টি", "৩টি থেকে ১টি", "সব কয়টি আবশ্যিক").
+   - "choiceRule": short choice text ONLY (e.g. "৮টি থেকে ৫টি", "২টি থেকে ১টি", "৩টি থেকে ১টি", "সব কয়টি আবশ্যিক").
    - "type": strictly one of: "mcq", "cq", "short", "grammar", "reading", "gap", "matching", "rearrange", "written", "oral", "handwriting", "drawing", "practical", "other".
    - "defaultOral": true for oral/viva/ছড়া/আবৃত্তি items, else false.
-   - "chapterKeywords": array of short Bengali/English keywords matching textbook chapters.
+   - "chapterKeywords": array of short Bengali/English keywords matching textbook chapters/items.
    - Do NOT invent chapters if the page only shows marks distribution.
-2. If this image is a Table of Contents / Chapters (সূচিপত্র) page, set "pageType": "chapters", and extract EVERY SINGLE ROW/LINE from top to bottom without skipping, summarizing, or truncating ANY item!
+2. If this image is a Table of Contents / Chapters / Items (সূচিপত্র / বিষয় বিন্যাস) page, set "pageType": "chapters", and extract EVERY SINGLE ROW/LINE from top to bottom without skipping, summarizing, or truncating ANY item! Put page ranges (if printed) inside "concept".
 3. Preserve section headings as "sectionName".
 
 Return ONLY pure JSON:
@@ -5120,12 +5266,12 @@ Return ONLY pure JSON:
   "pageType": "marks",
   "code": "",
   "marksItems": [
-    { "section": "বহুনির্বাচনি অংশ", "name": "ব্যাকরণ ও বাগধারা, বাক্য সংকোচন ও প্রবাদ-প্রবচন", "mode": "per_question", "type": "mcq", "unitMarks": 1, "count": 30, "step": 1, "choiceRule": "সব কয়টি আবশ্যিক", "defaultOral": false, "chapterKeywords": ["ব্যাকরণ", "বাগধারা"] },
-    { "section": "নির্মিতি অংশ", "name": "প্রবন্ধ/রচনা লিখন", "mode": "atomic", "type": "written", "unitMarks": 20, "count": 1, "step": 1, "choiceRule": "৩টি থেকে ১টি", "defaultOral": false, "chapterKeywords": ["প্রবন্ধ", "রচনা"] }
+    { "section": "Part A - Grammar", "name": "Gap filling with clues", "mode": "per_question", "type": "grammar", "unitMarks": 1, "count": 10, "step": 1, "choiceRule": "সব কয়টি আবশ্যিক", "defaultOral": false, "chapterKeywords": ["with clues", "gap filling"] },
+    { "section": "Part B - Writing", "name": "Writing short composition", "mode": "atomic", "type": "written", "unitMarks": 20, "count": 1, "step": 1, "choiceRule": "১টি সম্পূর্ণ", "defaultOral": false, "chapterKeywords": ["short composition", "composition"] }
   ],
-  "groups": [ { "code": "ক", "name": "গদ্য/Grammar/ইত্যাদি", "desc": "" } ],
+  "groups": [ { "code": "ক", "name": "Part A - Grammar", "desc": "" } ],
   "chapters": [
-    { "name": "অধ্যায়/গল্প/কবিতার হুবহু নাম", "sectionName": "গদ্য", "hard": false, "lectures": 3, "ct": 1, "concept": "লেখক/কবি বা সংক্ষিপ্ত ধারণা" }
+    { "name": "Gap filling with clues (Q.1)", "sectionName": "Part A - Grammar", "hard": false, "lectures": 6, "ct": 1, "concept": "পৃ. ১০–২৭" }
   ]
 }`;
   }
@@ -5197,7 +5343,7 @@ Return ONLY pure JSON:
       } else {
         const promptText = `You are a high-accuracy Bengali & English OCR extractor for "${state.settings.schoolName}".
 Class: "${clsName}", Subject: "${aiTargetSubjectName}".
-1) Extract EVERY exact row of the Marks Distribution table into "marksItems" with fields: "section", "name" (concise title only, NO boilerplate), "mode" ("per_question" or "atomic"), "type" (mcq/cq/short/grammar/reading/gap/matching/rearrange/written/oral/handwriting/drawing/practical/other), "unitMarks" (exact single mark e.g. 0.5/1/2/10/20), "count", "step" (2 for 0.5-mark items), "choiceRule", "defaultOral", "chapterKeywords".
+1) Extract EVERY exact row of the Marks Distribution table into "marksItems" with fields: "section", "name" (concise title only, NO boilerplate), "mode" ("per_question" or "atomic"), "type" (mcq/cq/short/grammar/reading/gap/matching/rearrange/written/oral/handwriting/drawing/practical/other), "unitMarks" (exact single mark e.g. 0.5/1/2/10/15/20), "count", "step" (2 for 0.5-mark items), "choiceRule", "defaultOral", "chapterKeywords".
 2) Extract EVERY chapter/story/poem/lesson from ALL images into "chapters" without skipping any row.
 Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters".`;
         const parts = [{ text: promptText }, ...compressed.map(img => ({ inlineData: { mimeType: img.mimeType, data: img.base64 } }))];
@@ -5287,7 +5433,7 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
         if (mShort) short = bnToNum(mShort[1]);
         return;
       }
-      if (/[:ঃ]$/.test(line) || /^(গদ্য|পদ্য|কবিতা|উপন্যাস|নাটক|সহপাঠ|ব্যাকরণ|নির্মিতি|মৌখিক|লিখিত|বীজগণিত|জ্যামিতি|ত্রিকোণমিতি|পরিমিতি|পরিসংখ্যান|grammar|writing|composition|reading|ক বিভাগ|খ বিভাগ|গ বিভাগ|ঘ বিভাগ)/i.test(line)) {
+      if (/[:ঃ]$/.test(line) || /^(গদ্য|পদ্য|কবিতা|উপন্যাস|নাটক|সহপাঠ|ব্যাকরণ|নির্মিতি|মৌখিক|লিখিত|বীজগণিত|জ্যামিতি|ত্রিকোণমিতি|পরিমিতি|পরিসংখ্যান|part\s*[ab]|grammar|writing|composition|reading|ক বিভাগ|খ বিভাগ|গ বিভাগ|ঘ বিভাগ)/i.test(line)) {
         const gName = line.replace(/[:ঃ]$/, '').trim();
         const nk = normalizeGroupName(gName);
         if (!gNameMap[nk]) {
@@ -5301,7 +5447,7 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
       }
       const clean = line.replace(/^[০-৯\d]+[.)\-:\s]+/, '').trim();
       if (clean.length >= 2) {
-        chapters.push({ num: chapters.length + 1, name: clean, groupCode: curCode, term: 1, hard: false, lectures: 3, ct: 1, concept: '' });
+        chapters.push({ num: chapters.length + 1, name: clean, groupCode: curCode, term: 1, phase: '', hard: false, lectures: 3, ct: 1, concept: '' });
       }
     });
     return { groups, chapters, marks: hasMarks ? { cq, mcq, short, written: 0, practical: 0, oral: 0, total: cq + mcq + short } : null };
@@ -5312,9 +5458,16 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
     if (!res.chapters.length) return toast('কোনো অধ্যায় শনাক্ত করা যায়নি।', 'warn');
     distributeChaptersBalanced(res.chapters, aiTargetClassId === 'c10' ? 3 : 4);
     const sec = getClassSector(aiTargetClassId);
+    const subLower = String(aiTargetSubjectName || '').toLowerCase();
     let marksItems;
     if (res.marks) {
       marksItems = buildItemsFromBreakdown(res.marks);
+    } else if (/ইংরেজি ১|english 1/.test(subLower)) {
+      marksItems = cloneTplItems('english1_ssc');
+    } else if (/ইংরেজি ২|english 2/.test(subLower)) {
+      marksItems = cloneTplItems('english2_ssc');
+    } else if (/বাংলা ২|bangla 2/.test(subLower)) {
+      marksItems = cloneTplItems('bangla2_ssc');
     } else if (sec === 'kg') {
       marksItems = cloneTplItems('kg_nursery_lang');
     } else if (sec === 'primary') {
@@ -5444,10 +5597,10 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
       fr.readAsText(file);
     };
     document.getElementById('bk-csv').onclick = () => {
-      const lines = ['শ্রেণি,সাবজেক্ট,অধ্যায়,বিভাগ,টার্ম,লেকচার,CT,অধ্যায় পরীক্ষা'];
+      const lines = ['শ্রেণি,সাবজেক্ট,অধ্যায়,বিভাগ,টার্ম,ফেজ,লেকচার,CT,অধ্যায় পরীক্ষা'];
       state.subjects.forEach(s => {
         const cn = CLASSES.find(c => c.id === s.classId)?.name || s.classId;
-        (s.chapters || []).forEach(c => lines.push(`"${cn}","${s.name}","${c.name}","${c.groupCode || ''}","${c.term}","${c.lectures}","${c.ct}","${c.chExamDone ? 'সম্পন্ন' : 'বাকি'}"`));
+        (s.chapters || []).forEach(c => lines.push(`"${cn}","${s.name}","${c.name}","${c.groupCode || ''}","${c.term}","${c.phase || ''}","${c.lectures}","${c.ct}","${c.chExamDone ? 'সম্পন্ন' : 'বাকি'}"`));
       });
       downloadFile('\uFEFF' + lines.join('\n'), 'success_kindergarten_school_master_2027.csv', 'text/csv;charset=utf-8');
     };
@@ -5475,7 +5628,7 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
     document.getElementById('modal-root').innerHTML = '';
   }
 
-  // চেকবক্স + প্রশ্নসংখ্যা স্টেপারভিত্তিক অখণ্ড-মান নির্বাচক মডাল (সব সেক্টর ও মডেলের জন্য!)
+  // চেকবক্স + প্রশ্নসংখ্যা স্টেপারভিত্তিক অখণ্ড-মান নির্বাচক মডাল
   function openUniversalSelectionModal(cfg) {
     const { sub, title, subtitle, initialItems, initialTarget, initialNote, noteLabel, rotateSlot, hasReset, accent, onSave, onReset } = cfg;
     const baseItems = getBaseMarksItems(sub);
@@ -5555,7 +5708,6 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
         <div class="space-y-2 max-h-80 overflow-y-auto pr-0.5">
           ${rows.map((r, idx) => {
             const it = r.item;
-            const step = Math.max(1, it.step || 1);
             const curMarks = roundMarks(it.unitMarks * (it.mode === 'atomic' ? 1 : r.count));
             return `<div class="p-2.5 rounded-xl border ${r.enabled ? 'border-emerald-400 bg-emerald-50/35' : 'border-slate-200 bg-white opacity-75'} space-y-1.5">
               <div class="flex items-start gap-2">
@@ -5707,7 +5859,7 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
     openUniversalSelectionModal({
       sub,
       title: `মডেল পরীক্ষা-${toBn(modelNo)} — আলাদা মানবণ্টন`,
-      subtitle: 'এই মডেল পরীক্ষায় যেসব আইটেম থাকবে শুধু সেগুলোতে টিক দিন এবং প্রশ্নসংখ্যা ঠিক করুন (যেমন: অনুচ্ছেদ ১০ + চিঠিপত্র ১০ + MCQ ৩০ = ৫০)।',
+      subtitle: 'এই মডেল পরীক্ষায় যেসব আইটেম থাকবে শুধু সেগুলোতে টিক দিন এবং প্রশ্নসংখ্যা ঠিক করুন।',
       initialItems: mdInfo.items,
       initialTarget: mdInfo.target,
       initialNote: mc.discussion || '',
@@ -5833,7 +5985,7 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
   function openNewSubjectModal(classId) {
     const isC10 = (classId === 'c10');
     const sec = getClassSector(classId);
-    const defaultTplId = sec === 'kg' ? 'kg_nursery_lang' : (sec === 'primary' ? 'primary_bangla' : 'cq_short_mcq');
+    const defaultTplId = sec === 'kg' ? 'kg_nursery_lang' : (sec === 'primary' ? 'primary_bangla' : 'english1_ssc');
     const templates = getMarksTemplates();
     openModal(`
       <div class="flex items-center justify-between"><h3 class="font-bold text-sm text-emerald-900">নতুন সাবজেক্ট যোগ করুন</h3><button id="m-close" class="text-xl leading-none">×</button></div>
