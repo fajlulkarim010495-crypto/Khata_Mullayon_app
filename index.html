@@ -5580,7 +5580,7 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
 
     document.getElementById('st-master-pdf').onclick = () => downloadPdfFromHTML(buildMasterSummaryHTML(), `SKS_Master_Summary_${state.settings.year}.pdf`, { orientation: 'landscape', title: 'বার্ষিক মাস্টার সারসংক্ষেপ PDF' });
     document.getElementById('st-hol-pdf').onclick = () => downloadPdfFromHTML(buildHolidaysReportHTML(), `Holidays_List_${state.settings.year}.pdf`, { orientation: 'portrait', title: '২০২৭ ছুটির তালিকা PDF' });
-    document.getElementById('bk-json').onclick = () => downloadFile(JSON.stringify(state, null, 2), 'success_kindergarten_school_plan_2027.json', 'application/json');
+    document.getElementById('bk-json').onclick = () => downloadFile(JSON.stringify({ ...state, apiKeys: undefined }, null, 2), 'success_kindergarten_school_plan_2027.json', 'application/json');
     document.getElementById('bk-import').onchange = e => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -6037,7 +6037,146 @@ Return pure JSON with "pageType", "code", "marksItems", "groups", and "chapters"
     };
   }
 
+  // === [PART 5 — "// Initial boot" লাইনের ঠিক উপরে পেস্ট করুন] ===
+
+  // ---------- ১. সাপ্তাহিক রুটিন অনুযায়ী ক্লাস দিন ----------
+  function subjectDows(sub) {
+    if (Array.isArray(sub.weekDays) && sub.weekDays.length) return sub.weekDays;
+    const routine = state.routines[sub.classId] || {};
+    const days = WORKING_DOWS.filter(d => Object.values(routine[d] || {}).some(cell => {
+      if (!cell || !cell.subjectName) return false;
+      const found = findSubjectByName(sub.classId, cell.subjectName);
+      return found && found.id === sub.id;
+    }));
+    return days.length ? days : WORKING_DOWS.slice();
+  }
+
+  let classDayFilter = null;
+  const baseGetAllDates = getAllDates;
+  getAllDates = function (start, end) {
+    const all = baseGetAllDates(start, end);
+    return classDayFilter ? all.filter(classDayFilter) : all;
+  };
+
+  const baseBuildSchedule = buildSubjectSchedule;
+  buildSubjectSchedule = function (sub) {
+    if (!sub) return [];
+    const dows = subjectDows(sub), hMap = getHolidayMap(), eMap = getExamDayMap();
+    classDayFilter = d => getDow(d) === 5 || Boolean(hMap[d]) || Boolean(eMap[d]) || dows.includes(getDow(d));
+    try { return baseBuildSchedule(sub); }
+    finally { classDayFilter = null; }
+  };
+
+  // ---------- ২. নির্দিষ্ট সংখ্যক ক্লাস + পরীক্ষা ----------
+  const baseAssign = assignChaptersToDays;
+  assignChaptersToDays = function (sub, days, chs, map, term, phase) {
+    if (!sub.fixedPlan) return baseAssign(sub, days, chs, map, term, phase);
+    if (!days.length) return;
+    const queue = [];
+    chs.forEach(c => {
+      const total = Math.max(1, Number(c.lectures) || 1);
+      const hasTest = c.kind === 'test' || (c.kind !== 'unseen' && total > 1);
+      const classes = hasTest ? total - 1 : total;
+      for (let i = 1; i <= classes; i++) {
+        queue.push({ chapter: c, test: false, text: classes > 1 ? `${c.name} (ক্লাস ${toBn(i)}/${toBn(classes)})` : c.name });
+      }
+      if (hasTest) {
+        const marks = formatBnNum(getChapterExamPlan(sub, c).total);
+        queue.push({ chapter: c, test: true, text: `${c.name} — পরীক্ষা (${marks} মার্ক)` });
+      }
+    });
+    const over = queue.length > days.length;
+    days.forEach((d, i) => {
+      const items = over
+        ? queue.slice(Math.floor(i * queue.length / days.length), Math.floor((i + 1) * queue.length / days.length))
+        : queue.slice(i, i + 1);
+      if (!items.length) {
+        map[d] = { kind: 'rev', text: `টার্ম-${toBn(term)} রিভিশন`, term };
+        return;
+      }
+      const isTest = items.some(x => x.test);
+      map[d] = {
+        kind: isTest ? 'chexam' : 'class',
+        text: items.map(x => x.text).join(' + ') + (items.length > 1 ? ' ⚠ একদিনে একাধিক পাঠ' : ''),
+        chapter: items[0].chapter, isChapterExam: isTest, term
+      };
+    });
+  };
+
+  // ---------- ৩. Seen / Unseen প্ল্যান জেনারেটর ----------
+  function generateSeenUnseen(sub, seen, perSeen, unseen, testEvery) {
+    const terms = isClass10FullBook(sub) ? 3 : 4;
+    const buckets = terms * 2;
+    const others = (sub.chapters || []).filter(c => !['ক', 'খ'].includes(c.groupCode));
+    const make = (name, groupCode, lectures, kind) =>
+      ({ id: uid('ch'), name, groupCode, lectures, kind, ct: 0, hard: false, concept: '', chExamDone: false });
+    const result = [];
+    for (let b = 0; b < buckets; b++) {
+      const range = n => {
+        const out = [];
+        for (let i = Math.floor(b * n / buckets); i < Math.floor((b + 1) * n / buckets); i++) out.push(i + 1);
+        return out;
+      };
+      const blocks = [];
+      const s = range(seen), u = range(unseen);
+      s.forEach((no, i) => blocks.push({ pos: (i + 0.5) / s.length, list: [make(`Seen Passage ${no}`, 'ক', perSeen + 1, 'seen')] }));
+      const sets = Math.ceil(u.length / testEvery);
+      for (let k = 0; k < sets; k++) {
+        const set = u.slice(k * testEvery, (k + 1) * testEvery);
+        const list = set.map(no => make(`Unseen Passage ${no}`, 'খ', 1, 'unseen'));
+        list.push(make(`Unseen ${set.join(', ')}`, 'খ', 1, 'test'));
+        blocks.push({ pos: (k + 0.5) / sets, list });
+      }
+      blocks.sort((x, y) => x.pos - y.pos);
+      const term = Math.floor(b / 2) + 1, phase = b % 2 ? 'post' : 'pre';
+      const rest = others.filter(c => Number(c.term) === term && (c.phase || 'pre') === phase);
+      blocks.flatMap(x => x.list).concat(rest).forEach(c => result.push({ ...c, term, phase }));
+    }
+    others.filter(c => Number(c.term) > terms).forEach(c => result.push(c));
+    result.forEach((c, i) => { c.num = i + 1; });
+    sub.chapters = result;
+    sub.fixedPlan = true;
+  }
+
+  // ---------- ৪. অধ্যায় ট্যাবে নিয়ন্ত্রণ ----------
+  const baseRenderChapters = renderSubChapters;
+  renderSubChapters = function (body, cls, sub) {
+    baseRenderChapters(body, cls, sub);
+    const dows = subjectDows(sub);
+    const available = buildSubjectSchedule(sub).filter(x => ['class', 'chexam', 'rev'].includes(x.kind) && !(isClass10FullBook(sub) && x.term === 4)).length;
+    const needed = (sub.chapters || []).reduce((n, c) => n + (Number(c.lectures) || 0), 0);
+    const isEnglish1 = /ইংরেজি ১ম|english 1/i.test(sub.name);
+    const field = (id, label, value) =>
+      `<label>${label}<input type="number" id="${id}" min="1" value="${value}" class="w-full border border-slate-300 rounded-lg px-2 py-1"></label>`;
+    body.insertAdjacentHTML('afterbegin', `
+      <div class="bg-white border-2 border-emerald-600 rounded-2xl p-3 space-y-2 text-xs">
+        <div class="font-bold">সপ্তাহে ${toBn(dows.length)} দিন ক্লাস</div>
+        <div class="flex flex-wrap gap-2">${WORKING_DOWS.map(d =>
+          `<label><input type="checkbox" data-wd="${d}" ${dows.includes(d) ? 'checked' : ''}> ${BN_DAYS_SHORT[d]}</label>`).join('')}</div>
+        <button id="wd-auto" class="underline">রুটিন থেকে নিন</button>
+        <div class="${needed > available ? 'text-red-700' : 'text-emerald-800'} font-semibold">পাঠ শেষ করার সময়ে পাওয়া যাবে ${toBn(available)}টি ক্লাস দিন, তালিকায় লাগবে ${toBn(needed)}টি</div>
+        ${isEnglish1 ? `<div class="grid grid-cols-2 gap-2">
+          ${field('g-seen', 'Seen সংখ্যা', 17)}${field('g-per', 'প্রতি Seen-এ ক্লাস', 2)}
+          ${field('g-unseen', 'Unseen সংখ্যা', 30)}${field('g-every', 'কয়টি Unseen পর পরীক্ষা', 3)}
+        </div>
+        <button id="g-run" class="w-full bg-emerald-700 text-white rounded-lg py-2 font-bold">Seen/Unseen প্ল্যান তৈরি করুন</button>` : ''}
+      </div>`);
+    body.querySelectorAll('input[data-wd]').forEach(el => el.onchange = () => {
+      sub.weekDays = Array.from(body.querySelectorAll('input[data-wd]:checked')).map(x => Number(x.dataset.wd));
+      saveState(); renderSubChapters(body, cls, sub);
+    });
+    document.getElementById('wd-auto').onclick = () => { delete sub.weekDays; saveState(); renderSubChapters(body, cls, sub); };
+    const run = document.getElementById('g-run');
+    if (run) run.onclick = () => {
+      if (!confirm('ক ও খ বিভাগের (Seen/Unseen) বর্তমান অধ্যায়গুলো বদলে যাবে। এগিয়ে যাবেন?')) return;
+      const num = (id, max, def) => clampInt(document.getElementById(id).value, 1, max, def);
+      generateSeenUnseen(sub, num('g-seen', 60, 17), num('g-per', 4, 2), num('g-unseen', 100, 30), num('g-every', 5, 3));
+      saveState(); renderSubChapters(body, cls, sub);
+    };
+  };
+
   // Initial boot
+  if (!localStorage.getItem(STORAGE_KEY)) autoArrangeExams(false);
   render();
 })();
 </script>
